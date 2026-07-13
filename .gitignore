@@ -141,3 +141,28 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# ========================
+# ODD Budget Tracker
+# ========================
+
+# Vercel
+.vercel
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# TypeScript
+next-env.d.ts
+
+# Uploaded Excel files (keep in Supabase Storage, not Git)
+*.xlsx
+*.xls
