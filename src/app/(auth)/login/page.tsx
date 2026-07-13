@@ -1,100 +1,246 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { createClient } from '@/lib/supabase/client';
+import React, { useState } from "react";
+import { motion } from "framer-motion";
+import Link from "next/link";
+import { Eye, EyeOff, Mail, Lock, ArrowRight, CheckCircle } from "lucide-react";
 
 export default function LoginPage() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const router = useRouter();
-  const supabase = createClient();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    setError(null);
+    setIsLoading(true);
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    // 1. BACKEND LOGIC PLACEHOLDER
+    await new Promise((resolve) => setTimeout(resolve, 1500));
 
-    if (error) {
-      setError(error.message);
-      setLoading(false);
-    } else {
-      router.push('/overview');
-      router.refresh();
-    }
+    setIsLoading(false);
+    // Redirect to dashboard
+    window.location.href = "/dashboard";
   };
 
   return (
-    <div className="w-full">
-      <div className="mb-8 text-center">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900 mb-2">ODD Budget Tracker</h1>
-        <p className="text-slate-500">Connectez-vous pour continuer</p>
-      </div>
+    <div className="h-screen w-full bg-[#ecf4ff] text-slate-900 overflow-hidden flex flex-col lg:flex-row">
 
-      <div className="glass rounded-2xl p-8 shadow-xl">
-        <form onSubmit={handleLogin} className="space-y-6">
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-600 p-3 rounded-lg text-sm">
-              {error}
-            </div>
-          )}
-          
-          <div className="space-y-2">
-            <label htmlFor="email" className="block text-sm font-medium text-slate-700">
-              Adresse Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full bg-white border border-slate-200 rounded-lg px-4 py-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all shadow-sm"
-              placeholder="votre@email.com"
-            />
-          </div>
+      {/* LEFT SIDE: Login Form */}
+      <motion.div
+        initial={{ opacity: 0, x: -20 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.6, ease: "easeOut" }}
+        className="w-full lg:w-5/12 bg-[#ecf4ff] flex flex-col justify-center px-8 py-12 lg:px-20 xl:px-24 relative z-10 h-full"
+      >
+        <div className="flex flex-col items-center justify-center text-center w-full max-w-md mx-auto">
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label htmlFor="password" className="block text-sm font-medium text-slate-700">
-                Mot de passe
-              </label>
-            </div>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full bg-white border border-slate-200 rounded-lg px-4 py-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all shadow-sm"
-              placeholder="••••••••"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-medium py-2.5 px-4 rounded-lg transition-all shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+          {/* LOGO - Exactly like Register Page */}
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.2 }}
+            whileHover={{ scale: 1.03 }}
+            className="relative inline-block mb-6"
           >
-            {loading ? 'Connexion en cours...' : 'Se connecter'}
-          </button>
-        </form>
+            <div className="absolute -inset-10 bg-blue-500/15 blur-3xl rounded-full pointer-events-none" />
+            <img src="/logo.png" alt="BUDGET" className="relative z-10 w-40 lg:w-52 h-auto object-contain drop-shadow-sm" />
+          </motion.div>
 
-        <div className="mt-6 text-center text-sm text-slate-500">
-          Vous n'avez pas de compte ?{' '}
-          <Link href="/register" className="text-blue-600 hover:text-blue-700 font-medium transition-colors">
-            Créer un compte
-          </Link>
+          {/* TEXT */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.3 }}
+            className="mb-8"
+          >
+            <h1 className="text-3xl font-bold text-slate-900">Bienvenue</h1>
+            <p className="text-slate-500 mt-2">Connectez-vous pour accéder à votre tableau de bord d'analyse ODD.</p>
+          </motion.div>
+
+          {/* SOCIAL LOGIN BUTTON */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.4 }}
+            className="mb-6 w-full"
+          >
+            <button className="w-full flex items-center justify-center gap-3 bg-white border border-slate-200 text-slate-900 py-3 rounded-xl font-medium hover:bg-slate-50 hover:border-slate-300 transition-all shadow-sm">
+              <svg className="w-5 h-5" viewBox="0 0 24 24">
+                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+              </svg>
+              Continuer avec Google
+            </button>
+          </motion.div>
+
+          {/* DIVIDER */}
+          <div className="relative flex items-center w-full mb-6">
+            <div className="flex-grow border-t border-slate-200"></div>
+            <span className="flex-shrink-0 mx-4 text-xs text-slate-400 font-medium">ou</span>
+            <div className="flex-grow border-t border-slate-200"></div>
+          </div>
+
+          {/* FORM - Standard Labels, Exact Match */}
+          <form onSubmit={handleLogin} className="w-full space-y-4 text-left">
+
+            {/* Email Field */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.5 }}
+            >
+              <label className="text-xs font-bold text-slate-500 mb-1.5 block">Adresse Email</label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-[#005596] focus:ring-1 focus:ring-[#005596] transition-all placeholder:text-slate-400"
+                  placeholder="vous@exemple.com"
+                  required
+                />
+              </div>
+            </motion.div>
+
+            {/* Password Field */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.6 }}
+            >
+              <label className="text-xs font-bold text-slate-500 mb-1.5 block">Mot de passe</label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-[#005596] focus:ring-1 focus:ring-[#005596] transition-all placeholder:text-slate-400"
+                  placeholder="••••••••"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </motion.div>
+
+            {/* Remember Me & Forgot Password */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.7 }}
+              className="flex items-center justify-between pt-1"
+            >
+              <label className="flex items-center gap-2 cursor-pointer group">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 accent-[#005596] rounded border-slate-300"
+                />
+                <span className="text-xs text-slate-500 group-hover:text-slate-700 transition-colors">Se souvenir de moi</span>
+              </label>
+              <Link href="/forgot-password" className="text-xs font-medium text-[#005596] hover:underline">
+                Mot de passe oublié ?
+              </Link>
+            </motion.div>
+
+            {/* Login Button - Matches Register's "Continuer" Button */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.8 }}
+              className="pt-2"
+            >
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full bg-[#005596] hover:bg-[#00447a] text-white py-3 rounded-xl font-medium text-sm transition-all shadow-md shadow-[#005596]/20 disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
+                {isLoading ? (
+                  <span className="flex items-center gap-2">
+                    <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                    Connexion...
+                  </span>
+                ) : (
+                  <>
+                    Se connecter <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </motion.div>
+          </form>
+
+          {/* Footer Sign Up Link */}
+          <motion.p
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.6, delay: 1 }}
+            className="text-xs text-center text-slate-500 mt-6"
+          >
+            Pas encore de compte ? <Link href="/register" className="text-[#005596] font-semibold hover:underline">Créer un compte</Link>
+          </motion.p>
         </div>
-      </div>
+      </motion.div>
+
+      {/* RIGHT SIDE: Pure Solid Blue Block - EXACT MATCH TO REGISTER */}
+      <motion.div
+        initial={{ opacity: 0, x: 20 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.6, ease: "easeOut" }}
+        className="hidden lg:flex w-7/12 h-full bg-[#005596] flex-col justify-center overflow-hidden relative"
+      >
+        {/* Decorative Floating Abstract Shapes */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-white/5 rounded-full blur-3xl" />
+        <div className="absolute top-[10%] left-[10%] w-64 h-64 bg-white/10 rounded-full animate-pulse" />
+        <div className="absolute bottom-[20%] right-[10%] w-48 h-48 bg-blue-400/20 rounded-full blur-2xl" />
+
+        <div className="relative z-10 text-white max-w-md mx-auto text-center space-y-8 px-8">
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.4 }}
+            className="w-24 h-24 bg-white/10 rounded-3xl flex items-center justify-center mx-auto backdrop-blur-sm border border-white/20 shadow-xl"
+          >
+            <CheckCircle className="w-12 h-12 text-white" />
+          </motion.div>
+
+          <motion.h2
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.6 }}
+            className="text-3xl font-bold leading-tight"
+          >
+            Retrouvez votre tableau de bord
+          </motion.h2>
+          <motion.p
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.8 }}
+            className="text-blue-100 text-base leading-relaxed opacity-90"
+          >
+            Suivez l'engagement de votre municipalité envers les Objectifs de Développement Durable en temps réel.
+          </motion.p>
+
+          {/* Carousel Dots - Exact Match */}
+          <div className="flex justify-center gap-2 mt-4">
+            <div className="w-2 h-2 rounded-full bg-white/80"></div>
+            <div className="w-2 h-2 rounded-full bg-white/30"></div>
+            <div className="w-2 h-2 rounded-full bg-white/30"></div>
+          </div>
+        </div>
+      </motion.div>
     </div>
   );
 }

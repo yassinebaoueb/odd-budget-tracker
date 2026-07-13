@@ -2,87 +2,135 @@
 
 import React, { useState } from "react";
 import { motion } from "framer-motion";
+import Link from "next/link";
 import {
-  ArrowRight,
   Database,
-  Landmark
+  Landmark,
+  ArrowRight,
+  X
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 
+// --- 1. PRIVACY POLICY MODAL ---
+function PrivacyModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  if (!isOpen) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 20 }}
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col overflow-hidden border border-slate-200"
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+          <h2 className="text-lg font-bold text-slate-900">Politique de Confidentialité</h2>
+          <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-6 py-6 text-sm text-slate-600 space-y-4 leading-relaxed">
+          <p><strong className="text-slate-900">1. Collecte des données</strong><br />Nous collectons uniquement les informations nécessaires à la création de votre compte (nom, email, municipalité) pour l'analyse des budgets ODD.</p>
+          <p><strong className="text-slate-900">2. Utilisation</strong><br />Vos données sont utilisées exclusivement pour générer des tableaux de bord et des rapports d'engagement ODD. Elles ne sont jamais partagées avec des tiers.</p>
+          <p><strong className="text-slate-900">3. Sécurité</strong><br />Toutes les données sont stockées sur des serveurs sécurisés (Supabase) et cryptées lors du transfert.</p>
+          <p><strong className="text-slate-900">4. Vos droits</strong><br />Vous pouvez à tout moment demander la suppression de vos données en contactant l'administrateur de la plateforme.</p>
+          <p className="text-slate-400 text-xs mt-4">Dernière mise à jour : Juillet 2026</p>
+        </div>
+        <div className="px-6 py-4 border-t border-slate-100 flex justify-end bg-slate-50/50">
+          <button onClick={onClose} className="px-6 py-2 bg-[#005596] text-white text-sm font-medium rounded-xl hover:bg-[#00447a] transition-colors shadow-sm shadow-[#005596]/20">
+            Fermer
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+// --- 2. CONTACT MODAL ---
+function ContactModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  if (!isOpen) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 20 }}
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col overflow-hidden border border-slate-200"
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+          <h2 className="text-lg font-bold text-slate-900">Contactez-nous</h2>
+          <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <div className="px-6 py-8 text-sm text-slate-600 space-y-6 leading-relaxed">
+          <p className="text-slate-800">
+            Une question sur vos données, l'utilisation de la plateforme ou sur les rapports ODD ? Notre équipe vous répond dans les plus brefs délais.
+          </p>
+          <div className="bg-slate-50 rounded-xl p-4 space-y-3 border border-slate-100">
+            <div>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Support Technique</span>
+              <p className="font-medium text-slate-800">support@budget-odd.tn</p>
+            </div>
+            <div>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Partenariats & Administratif</span>
+              <p className="font-medium text-slate-800">admin@budget-odd.tn</p>
+            </div>
+          </div>
+        </div>
+        <div className="px-6 py-4 border-t border-slate-100 flex justify-end bg-slate-50/50">
+          <button onClick={onClose} className="px-6 py-2 bg-[#005596] text-white text-sm font-medium rounded-xl hover:bg-[#00447a] transition-colors shadow-sm shadow-[#005596]/20">
+            Fermer
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+// --- MAIN PAGE COMPONENT ---
 export default function WelcomePage() {
-  const [email, setEmail] = useState("");
-  const router = useRouter();
-
-  const handleMockLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    router.push('/overview');
-  };
-
-  // Animation Variants
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.15,
-        delayChildren: 0.1,
-      },
-    },
-  };
-
-  const itemVariants = {
-    hidden: { y: 30, opacity: 0 },
-    visible: {
-      y: 0,
-      opacity: 1,
-      transition: { type: "spring", stiffness: 100, damping: 15 }
-    },
-  };
-
-  const cardVariants = {
-    hidden: { scale: 0.95, opacity: 0, y: 30 },
-    visible: {
-      scale: 1,
-      opacity: 1,
-      y: 0,
-      transition: { type: "spring", stiffness: 50, damping: 15 }
-    },
-  };
+  const [showPrivacy, setShowPrivacy] = useState(false);
+  const [showContact, setShowContact] = useState(false);
 
   return (
-    // Fixed: Parent takes full viewport height, no overflow on the whole page
     <div className="h-screen w-full bg-white text-slate-900 overflow-hidden relative flex flex-col lg:flex-row">
 
-      {/* LEFT SIDE: Self-Contained Scroll */}
-      <div className="relative z-10 w-full lg:w-5/12 h-full overflow-y-auto overflow-x-hidden flex flex-col px-8 lg:px-16 xl:px-24 py-12 lg:py-20 custom-scrollbar">
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          className="flex flex-col w-full max-w-lg mx-auto lg:mx-0"
-        >
+      {/* LEFT SIDE: White Content */}
+      <motion.div
+        initial={{ opacity: 0, x: -20 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.6, ease: "easeOut" }}
+        className="relative z-10 w-full lg:w-5/12 h-full overflow-hidden flex flex-col px-8 lg:px-16 xl:px-24 py-8 bg-white"
+      >
+        <div className="flex-1 flex flex-col justify-center w-full max-w-lg mx-auto lg:mx-0">
 
-          {/* 1. THE BIG HERO LOGO */}
+          {/* 1. BIG, ATTRACTIVE LOGO */}
+          <div className="w-full flex justify-center mb-6 lg:mb-8">
+            <motion.div
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.8, delay: 0.2 }}
+              whileHover={{ scale: 1.03 }}
+              className="relative inline-block"
+            >
+              {/* Large Glowing Halo */}
+              <div className="absolute -inset-10 bg-blue-500/10 blur-3xl rounded-full" />
+              <img
+                src="/logo.png"
+                alt="BUDGET"
+                className="relative z-10 w-64 lg:w-96 h-auto object-contain drop-shadow-sm"
+              />
+            </motion.div>
+          </div>
+
+          {/* Hero Text */}
           <motion.div
-            variants={{
-              hidden: { x: -50, opacity: 0 },
-              visible: { x: 0, opacity: 1, transition: { type: "spring", stiffness: 100, damping: 15 } }
-            }}
-            whileHover={{ scale: 1.03, x: 5 }}
-            className="relative flex justify-center w-full -mt-4 lg:-mt-8 mb-2 lg:mb-4"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.4 }}
+            className="space-y-4 mb-8"
           >
-            {/* Soft Glow behind the Logo */}
-            <div className="absolute -inset-10 bg-blue-500/10 blur-3xl rounded-full" />
-
-            <img
-              src="/logo.png"
-              alt="BUDGET"
-              className="relative z-10 w-48 md:w-56 lg:w-64 h-auto object-contain drop-shadow-sm mix-blend-multiply mx-auto"
-            />
-          </motion.div>
-
-          {/* 2. HERO TEXT */}
-          <motion.div variants={itemVariants} className="space-y-4 mb-8">
             <h2 className="text-4xl lg:text-5xl font-extrabold leading-tight text-slate-900">
               Visualisez l&apos;impact <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#005596] to-blue-500">
@@ -94,83 +142,63 @@ export default function WelcomePage() {
             </p>
           </motion.div>
 
-          {/* 3. FLOATING LOGIN CARD */}
+          {/* Call-to-Action Button */}
           <motion.div
-            variants={cardVariants}
-            // Continuous floating animation
-            animate={{
-              y: [0, -6, 0],
-              boxShadow: ["0 8px 30px rgb(0,0,0,0.04)", "0 20px 40px rgba(0,85,150,0.08)", "0 8px 30px rgb(0,0,0,0.04)"]
-            }}
-            transition={{
-              duration: 6,
-              repeat: Infinity,
-              ease: "easeInOut"
-            }}
-            whileHover={{ y: -8, boxShadow: "0 25px 50px rgba(0,0,0,0.1)", transition: { duration: 0.3 } }}
-            className="w-full bg-white/80 backdrop-blur-sm border border-slate-200 p-6 rounded-2xl shadow-lg"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.6 }}
           >
-            <h3 className="text-lg font-semibold mb-2 text-slate-900">Connexion</h3>
-            <p className="text-sm text-slate-500 mb-6">Accédez à votre tableau de bord municipal</p>
-
-            <div className="space-y-4">
-              <form onSubmit={handleMockLogin}>
-                <motion.button
-                  whileTap={{ scale: 0.98 }}
-                  type="submit"
-                  className="w-full flex items-center justify-center gap-3 bg-white border border-slate-200 text-slate-900 py-3 rounded-xl font-medium hover:bg-slate-50 transition-colors shadow-sm"
-                >
-                  <svg className="w-5 h-5" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" /><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" /><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" /><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" /></svg>
-                  Continuer avec Google
-                </motion.button>
-              </form>
-
-              <div className="relative flex items-center">
-                <div className="flex-grow border-t border-slate-200"></div>
-                <span className="flex-shrink-0 mx-4 text-xs text-slate-400">ou</span>
-                <div className="flex-grow border-t border-slate-200"></div>
-              </div>
-
-              <form onSubmit={handleMockLogin} className="relative space-y-4">
-                <input
-                  type="email"
-                  name="email"
-                  placeholder="ex: analyste@municipalite.tn"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#005596] focus:ring-1 focus:ring-[#005596] transition-all"
-                  required
-                />
-
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  type="submit"
-                  className="w-full bg-[#005596] hover:bg-[#00447a] text-white py-3 rounded-xl font-medium flex items-center justify-center gap-2 transition-all shadow-md shadow-[#005596]/20"
-                >
-                  Continuer avec l&apos;email
-                  <ArrowRight className="w-4 h-4" />
-                </motion.button>
-              </form>
-
-              <p className="text-[10px] text-slate-500 text-center mt-4 leading-relaxed">
-                En vous connectant, vous acceptez les <span className="text-[#005596] font-medium underline cursor-pointer">Conditions d&apos;utilisation</span> et la <span className="text-[#005596] font-medium underline cursor-pointer">Politique de confidentialité</span>.
-              </p>
-            </div>
+            <Link href="/register">
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                className="w-full bg-[#005596] hover:bg-[#00447a] text-white py-3 rounded-xl font-medium flex items-center justify-center gap-2 transition-all shadow-md shadow-[#005596]/20"
+              >
+                Commencer l&apos;inscription
+                <ArrowRight className="w-4 h-4" />
+              </motion.button>
+            </Link>
+            <p className="text-xs text-center text-slate-400 mt-3">
+              Déjà un compte ? <Link href="/login" className="text-[#005596] font-medium underline">Se connecter</Link>
+            </p>
           </motion.div>
 
-          {/* FOOTER */}
-          <motion.div variants={itemVariants} className="text-xs text-slate-400 flex gap-6 mt-12 mb-8">
-            <span>© 2026 BUDGET</span>
-            <span className="cursor-pointer hover:text-slate-900 transition-colors">Politique</span>
-            <span className="cursor-pointer hover:text-slate-900 transition-colors">Contact</span>
-          </motion.div>
+        </div>
+
+        {/* Footer with Modal Triggers */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.6, delay: 0.8 }}
+          className="text-xs text-slate-400 flex justify-center lg:justify-start gap-6 mt-auto pt-6 w-full max-w-lg mx-auto lg:mx-0"
+        >
+          <span>© 2026 BUDGET</span>
+
+          {/* Politique Link Trigger */}
+          <button
+            onClick={() => setShowPrivacy(true)}
+            className="cursor-pointer hover:text-slate-900 transition-colors focus:outline-none"
+          >
+            Politique
+          </button>
+
+          {/* Contact Link Trigger */}
+          <button
+            onClick={() => setShowContact(true)}
+            className="cursor-pointer hover:text-slate-900 transition-colors focus:outline-none"
+          >
+            Contact
+          </button>
         </motion.div>
-      </div>
+      </motion.div>
 
-      {/* RIGHT SIDE: Full Screen Video (Strictly Locked) */}
-      <div className="hidden lg:block relative w-7/12 h-full bg-white overflow-hidden">
-
+      {/* RIGHT SIDE: Video */}
+      <motion.div
+        initial={{ opacity: 0, x: 20 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.6, ease: "easeOut" }}
+        className="hidden lg:block relative w-7/12 h-full bg-slate-100 overflow-hidden"
+      >
         <motion.video
           autoPlay
           loop
@@ -182,20 +210,15 @@ export default function WelcomePage() {
             scale: [1.1, 1.05, 1.1],
             y: [0, -15, 0]
           }}
-          transition={{
-            duration: 20,
-            repeat: Infinity,
-            ease: "easeInOut"
-          }}
+          transition={{ duration: 20, repeat: Infinity, ease: "easeInOut" }}
         >
           <source src="/videos/desk-work-loop.mp4" type="video/mp4" />
-          Your browser does not support the video tag.
         </motion.video>
 
         <motion.div
           initial={{ opacity: 0, x: 50 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 1.5, duration: 0.8, type: "spring", stiffness: 50 }}
+          transition={{ delay: 1.5, duration: 0.8 }}
           className="absolute bottom-12 right-12 z-20 flex gap-4 bg-white/90 backdrop-blur-md border border-slate-200 shadow-lg p-4 rounded-2xl"
         >
           <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
@@ -206,7 +229,11 @@ export default function WelcomePage() {
             <Landmark className="w-4 h-4 text-amber-600" /> 350 Municipalités
           </div>
         </motion.div>
-      </div>
+      </motion.div>
+
+      {/* Render the Modals at the bottom of the page */}
+      <PrivacyModal isOpen={showPrivacy} onClose={() => setShowPrivacy(false)} />
+      <ContactModal isOpen={showContact} onClose={() => setShowContact(false)} />
     </div>
   );
 }
