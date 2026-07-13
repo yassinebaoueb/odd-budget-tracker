@@ -6,15 +6,15 @@
 
 /* Custom CSS Variables */
 :root {
-  --color-background: #0a0a0a;
-  --color-foreground: #ededed;
   --color-background: #ffffff;
-  --color-foreground: #0f172a; /* Slate 900 for sharp contrast */
+  --color-foreground: #0f172a;
+  /* Slate 900 for sharp contrast */
   --color-primary: #3b82f6;
   --color-primary-hover: #2563eb;
   --color-accent: #8b5cf6;
   --color-glass-bg: rgba(255, 255, 255, 0.7);
-  --color-glass-border: rgba(226, 232, 240, 0.8); /* Slate 200 with opacity */
+  --color-glass-border: rgba(226, 232, 240, 0.8);
+  /* Slate 200 with opacity */
   --color-glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
   --color-surface: #f8fafc;
   --color-surface-hover: #f1f5f9;
@@ -47,7 +47,9 @@ body {
 }
 
 /* Smooth transitions - Applied specifically to avoid Framer Motion conflicts */
-button, a, input {
+button,
+a,
+input {
   transition-property: color, background-color, border-color, opacity, box-shadow;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 150ms;
@@ -57,4 +59,34 @@ button, a, input {
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+/* ============================================
+   TAILWIND V4 CUSTOM ANIMATIONS
+   ============================================ */
+@theme {
+  --animate-blob: blob 7s infinite;
+
+  @keyframes blob {
+    0% {
+      transform: translate(0px, 0px) scale(1);
+    }
+
+    33% {
+      transform: translate(30px, -50px) scale(1.1);
+    }
+
+    66% {
+      transform: translate(-20px, 20px) scale(0.9);
+    }
+
+    100% {
+      transform: translate(0px, 0px) scale(1);
+    }
+  }
+}
+
+/* Animation Delay Utility (Since we can't use @layer in v4 config) */
+.animation-delay-2000 {
+  animation-delay: 2s;
 }
