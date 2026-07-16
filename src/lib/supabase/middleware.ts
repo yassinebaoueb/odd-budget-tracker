@@ -11,13 +11,6 @@ export async function updateSession(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const pathname = request.nextUrl.pathname;
-  const devPublicPaths = ['/overview', '/municipalities', '/budget-codes', '/reports'];
-
-  if (process.env.NODE_ENV === 'development' && devPublicPaths.includes(pathname)) {
-    return NextResponse.next({
-      request,
-    });
-  }
 
   if (!supabaseUrl || !supabaseAnonKey) {
     if (process.env.NODE_ENV === 'production') {
@@ -64,21 +57,46 @@ export async function updateSession(request: NextRequest) {
 
   // If the user is not signed in and the current path is not /login, /register, or the root landing page (/),
   // redirect the user to /login
-  const isAuthPage = pathname.startsWith('/login') || pathname.startsWith('/register');
+  const isAuthPage = pathname.startsWith('/login') || pathname.startsWith('/register') || pathname.startsWith('/forgot-password') || pathname.startsWith('/reset-password') || pathname.startsWith('/auth/callback');
   const isPublicPage = pathname === '/';
   
   if (!user && !isAuthPage && !isPublicPage) {
     // no user, potentially respond by redirecting the user to the login page
     const url = request.nextUrl.clone();
     url.pathname = '/login';
+    url.searchParams.set('next', request.nextUrl.pathname);
     return NextResponse.redirect(url);
   }
 
-  if (user && isAuthPage) {
-    // user is logged in but trying to access auth pages, redirect to dashboard
-    const url = request.nextUrl.clone();
-    url.pathname = '/overview';
-    return NextResponse.redirect(url);
+  const isCompleteProfilePage = pathname === '/complete-profile';
+  const isSignoutApi = pathname.startsWith('/auth/signout');
+
+  if (user) {
+    const hasMunicipality = !!user.user_metadata?.municipality;
+
+    if (!hasMunicipality && !isCompleteProfilePage && !isSignoutApi) {
+      // User is missing municipality, force them to complete profile
+      const url = request.nextUrl.clone();
+      url.pathname = '/complete-profile';
+      return NextResponse.redirect(url);
+    }
+
+    if (hasMunicipality && isCompleteProfilePage) {
+      // User has already completed profile, don't let them on this page
+      const url = request.nextUrl.clone();
+      url.pathname = '/overview';
+      return NextResponse.redirect(url);
+    }
+
+    const isResetPasswordPage = pathname.startsWith('/reset-password');
+
+    if (hasMunicipality && isAuthPage && !isSignoutApi && !isResetPasswordPage) {
+      // user is logged in with complete profile but trying to access auth pages, redirect to dashboard
+      // Note: We allow access to /reset-password so users can use the reset link!
+      const url = request.nextUrl.clone();
+      url.pathname = '/overview';
+      return NextResponse.redirect(url);
+    }
   }
 
   return supabaseResponse;

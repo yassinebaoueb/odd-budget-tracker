@@ -4,24 +4,83 @@ import React, { useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { Eye, EyeOff, Mail, Lock, ArrowRight, CheckCircle } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { toast } from "sonner";
+import { useEffect } from "react";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    // Check if user was just redirected here after logging out or due to an error
+    const searchParams = new URLSearchParams(window.location.search);
+    
+    if (searchParams.get("toast") === "logout") {
+      toast.success("Déconnexion réussie");
+      const newUrl = window.location.pathname;
+      window.history.replaceState({}, document.title, newUrl);
+    }
+    
+    if (searchParams.get("error")) {
+      toast.error("L'authentification a échoué ou le lien a expiré.");
+      const newUrl = window.location.pathname;
+      window.history.replaceState({}, document.title, newUrl);
+    }
+  }, []);
+
+  const handleGoogleLogin = async () => {
+    setIsLoading(true);
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const nextUrl = searchParams.get('next') || '/overview';
+      
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?next=${nextUrl}`,
+          queryParams: {
+            prompt: 'select_account',
+          },
+        },
+      });
+      if (error) throw error;
+    } catch (err) {
+      console.error("Google login error:", err);
+      toast.error("Échec de la connexion avec Google.");
+      setIsLoading(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
 
-    // 1. BACKEND LOGIC PLACEHOLDER
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
 
-    setIsLoading(false);
-    // Redirect to dashboard
-    window.location.href = "/dashboard";
+      if (error) {
+        toast.error("Email ou mot de passe incorrect.");
+        setIsLoading(false);
+        return;
+      }
+
+      toast.success("Connexion réussie !");
+      // Success! Redirect to requested URL or dashboard
+      const searchParams = new URLSearchParams(window.location.search);
+      const nextUrl = searchParams.get('next') || '/overview';
+      window.location.href = nextUrl;
+    } catch {
+      toast.error("Une erreur inattendue s'est produite.");
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -66,7 +125,12 @@ export default function LoginPage() {
             transition={{ duration: 0.6, delay: 0.4 }}
             className="mb-6 w-full"
           >
-            <button className="w-full flex items-center justify-center gap-3 bg-white border border-slate-200 text-slate-900 py-3 rounded-xl font-medium hover:bg-slate-50 hover:border-slate-300 transition-all shadow-sm">
+            <button 
+              onClick={handleGoogleLogin}
+              type="button"
+              disabled={isLoading}
+              className="w-full flex items-center justify-center gap-3 bg-white border border-slate-200 text-slate-900 py-3 rounded-xl font-medium hover:bg-slate-50 hover:border-slate-300 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
               <svg className="w-5 h-5" viewBox="0 0 24 24">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
                 <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
@@ -85,7 +149,7 @@ export default function LoginPage() {
           </div>
 
           {/* FORM - Standard Labels, Exact Match */}
-          <form onSubmit={handleLogin} className="w-full space-y-4 text-left">
+          <form onSubmit={handleLogin} noValidate className="w-full space-y-4 text-left">
 
             {/* Email Field */}
             <motion.div
@@ -134,22 +198,13 @@ export default function LoginPage() {
               </div>
             </motion.div>
 
-            {/* Remember Me & Forgot Password */}
+            {/* Forgot Password Link only */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.7 }}
-              className="flex items-center justify-between pt-1"
+              className="flex items-center justify-end pt-1"
             >
-              <label className="flex items-center gap-2 cursor-pointer group">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 accent-[#005596] rounded border-slate-300"
-                />
-                <span className="text-xs text-slate-500 group-hover:text-slate-700 transition-colors">Se souvenir de moi</span>
-              </label>
               <Link href="/forgot-password" className="text-xs font-medium text-[#005596] hover:underline">
                 Mot de passe oublié ?
               </Link>
