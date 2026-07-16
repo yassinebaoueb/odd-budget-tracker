@@ -8,6 +8,8 @@ import {
   Globe, Landmark, ShieldCheck, CheckCircle, KeyRound
 } from "lucide-react";
 import TermsModal from "@/components/TermsModal";
+import { createClient } from "@/lib/supabase/client";
+import { toast } from "sonner";
 
 export default function RegisterPage() {
   // --- STEP STATE ---
@@ -35,11 +37,29 @@ export default function RegisterPage() {
     municipality: "",
     password: "",
     confirmPassword: "",
-    accountType: "analyst",
+    accountType: "admin",
     terms: false,
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [signupError, setSignupError] = useState("");
+
+  // --- PASSWORD STRENGTH ---
+  const getPasswordStrength = (pw: string) => {
+    if (!pw) return { level: 0, label: "", color: "" };
+    let score = 0;
+    if (pw.length >= 8) score++;
+    if (/[A-Z]/.test(pw)) score++;
+    if (/[0-9]/.test(pw)) score++;
+    if (/[^A-Za-z0-9]/.test(pw)) score++;
+
+    if (score <= 1) return { level: 1, label: "Faible", color: "bg-red-400" };
+    if (score === 2) return { level: 2, label: "Moyen", color: "bg-amber-400" };
+    if (score === 3) return { level: 3, label: "Bon", color: "bg-blue-400" };
+    return { level: 4, label: "Excellent", color: "bg-green-500" };
+  };
+
+  const strength = getPasswordStrength(formData.password);
 
   // --- TUNISIAN DATA ---
   const tunisianGovernorates = [
@@ -149,37 +169,83 @@ export default function RegisterPage() {
     if (currentStep > 1) setCurrentStep((prev) => prev - 1);
   };
 
-  // --- BACKEND LOGIC PLACEHOLDERS ---
+  // --- SUPABASE AUTH LOGIC ---
 
-  // 1. LOGIC: Send the email
+  // 1. LOGIC: Register the user with Supabase (sends OTP email automatically)
   const sendVerificationCode = async () => {
     setIsCodeSent(false);
-    // ✅ REACT TO BACKEND: 
-    // Replace the timeout with: await supabase.auth.signInWithOtp({ email: formData.email })
-    // For now, we simulate a network request:
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    setIsCodeSent(true);
-    console.log(`[BACKEND] Code sent to ${formData.email}`);
+
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase.auth.signUp({
+        email: formData.email,
+        password: formData.password,
+        options: {
+          data: {
+            first_name: formData.firstName,
+            last_name: formData.lastName,
+            phone: formData.phone,
+            governorate: formData.governorate,
+            municipality: formData.municipality,
+            account_type: formData.accountType,
+          },
+        },
+      });
+
+      if (error) {
+        toast.error(error.message);
+        // Go back to step 3 so user can see the error
+        setCurrentStep(3);
+        return;
+      }
+
+      // Supabase security feature: if user exists, it returns a fake user with empty identities
+      if (data?.user?.identities?.length === 0) {
+        toast.error("Un compte avec cette adresse email existe déjà. Veuillez vous connecter.");
+        setCurrentStep(3);
+        return;
+      }
+
+      toast.success("Code de vérification envoyé à votre email !");
+      setIsCodeSent(true);
+    } catch {
+      toast.error("Une erreur inattendue s'est produite. Veuillez réessayer.");
+      setCurrentStep(3);
+    }
   };
 
-  // 2. LOGIC: Verify the code against the backend
+  // 2. LOGIC: Verify the OTP code the user received by email
   const handleVerifyCode = async () => {
     const codeString = verificationCode.join('');
     if (codeString.length < 6) {
-      setErrors({ ...errors, otp: "Veuillez entrer le code complet à 6 chiffres" });
+      toast.error("Veuillez entrer le code complet à 6 chiffres");
       return;
     }
 
     setIsVerifying(true);
-    // ✅ REACT TO BACKEND: 
-    // Replace the timeout with: const { data, error } = await supabase.auth.verifyOtp({ email: formData.email, token: codeString, type: 'email' })
-    await new Promise((resolve) => setTimeout(resolve, 2000)); // Simulating API call
 
-    setIsVerifying(false);
-    // If success:
-    setCurrentStep(5); // Move to final Success screen
-    // If failure:
-    // setErrors({ ...errors, otp: "Code incorrect. Veuillez réessayer." });
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.verifyOtp({
+        email: formData.email,
+        token: codeString,
+        type: 'email',
+      });
+
+      setIsVerifying(false);
+
+      if (error) {
+        toast.error("Code incorrect ou expiré. Veuillez réessayer.");
+        return;
+      }
+
+      toast.success("Vérification réussie !");
+      // Success! User is now verified and logged in
+      setCurrentStep(5);
+    } catch {
+      setIsVerifying(false);
+      toast.error("Une erreur s'est produite. Veuillez réessayer.");
+    }
   };
 
 
@@ -278,6 +344,23 @@ export default function RegisterPage() {
                     <div>
                       <label className="text-xs font-bold text-slate-500 mb-1.5 block">Mot de passe</label>
                       <div className="relative"><Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><input type={showPassword ? "text" : "password"} name="password" value={formData.password} onChange={handleChange} className="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-[#005596] transition-all" placeholder="••••••••" /><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button></div>
+                      {formData.password && (
+                        <div className="mt-2 space-y-1.5">
+                          <div className="flex gap-1">
+                            {[1, 2, 3, 4].map((i) => (
+                              <div
+                                key={i}
+                                className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
+                                  i <= strength.level ? strength.color : "bg-slate-200"
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <p className="text-[10px] text-slate-400">
+                            Force : <span className="font-semibold text-slate-600">{strength.label}</span>
+                          </p>
+                        </div>
+                      )}
                       {errors.password && <p className="mt-1 text-xs text-red-500">{errors.password}</p>}
                     </div>
                     <div>
@@ -334,14 +417,21 @@ export default function RegisterPage() {
 
                   {errors.otp && <p className="text-xs text-red-500 text-center">{errors.otp}</p>}
 
-                  <div className="flex justify-center">
+                  <div className="flex flex-col items-center mt-2">
                     <button
                       type="button"
                       onClick={handleVerifyCode}
                       disabled={isVerifying}
-                      className="px-8 py-3 bg-[#005596] text-white text-sm font-medium rounded-xl hover:bg-[#00447a] transition-colors shadow-md shadow-[#005596]/20 disabled:opacity-70"
+                      className="px-8 py-3 bg-[#005596] text-white text-sm font-medium rounded-xl hover:bg-[#00447a] transition-colors shadow-md shadow-[#005596]/20 disabled:opacity-70 mb-3"
                     >
                       {isVerifying ? "Vérification..." : "Vérifier le code"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={sendVerificationCode}
+                      className="text-xs text-slate-500 hover:text-[#005596] hover:underline"
+                    >
+                      Je n'ai pas reçu le code, le renvoyer
                     </button>
                   </div>
                 </motion.div>
@@ -355,7 +445,7 @@ export default function RegisterPage() {
                   </div>
                   <h3 className="text-2xl font-bold text-slate-900 mb-1">C'est fait !</h3>
                   <p className="text-slate-500 text-sm mb-6">Bienvenue sur BUDGET !</p>
-                  <Link href="/login" className="inline-block w-full py-3 bg-[#005596] text-white text-sm font-medium rounded-xl hover:bg-[#00447a] transition-colors shadow-md shadow-[#005596]/20">
+                  <Link href="/overview" className="inline-block w-full py-3 bg-[#005596] text-white text-sm font-medium rounded-xl hover:bg-[#00447a] transition-colors shadow-md shadow-[#005596]/20">
                     Accéder au Tableau de Bord
                   </Link>
                 </motion.div>

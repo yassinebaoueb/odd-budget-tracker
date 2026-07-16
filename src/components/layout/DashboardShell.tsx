@@ -64,13 +64,15 @@ export default function DashboardShell({
         </nav>
 
         <div className="pt-6 border-t border-slate-100">
-          <Link
-            href="/"
-            className="w-full text-left text-sm text-slate-500 hover:text-red-600 font-medium transition-colors flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-red-50"
-          >
-            <LogOut className="w-4 h-4" />
-            Deconnexion
-          </Link>
+          <form action="/auth/signout" method="post" className="w-full">
+            <button
+              type="submit"
+              className="w-full text-left text-sm text-slate-500 hover:text-red-600 font-medium transition-colors flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-red-50"
+            >
+              <LogOut className="w-4 h-4" />
+              Deconnexion
+            </button>
+          </form>
         </div>
       </aside>
 
