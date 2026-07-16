@@ -1,20 +1,47 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
+type CookieToSet = {
+  name: string;
+  value: string;
+  options?: Parameters<NextResponse['cookies']['set']>[2];
+};
+
 export async function updateSession(request: NextRequest) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const pathname = request.nextUrl.pathname;
+  const devPublicPaths = ['/overview', '/municipalities', '/budget-codes', '/reports'];
+
+  if (process.env.NODE_ENV === 'development' && devPublicPaths.includes(pathname)) {
+    return NextResponse.next({
+      request,
+    });
+  }
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Missing Supabase environment variables.');
+    }
+
+    return NextResponse.next({
+      request,
+    });
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   });
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    supabaseUrl,
+    supabaseAnonKey,
     {
       cookies: {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet: CookieToSet[]) {
           cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value));
           supabaseResponse = NextResponse.next({
             request,
@@ -37,8 +64,8 @@ export async function updateSession(request: NextRequest) {
 
   // If the user is not signed in and the current path is not /login, /register, or the root landing page (/),
   // redirect the user to /login
-  const isAuthPage = request.nextUrl.pathname.startsWith('/login') || request.nextUrl.pathname.startsWith('/register');
-  const isPublicPage = request.nextUrl.pathname === '/';
+  const isAuthPage = pathname.startsWith('/login') || pathname.startsWith('/register');
+  const isPublicPage = pathname === '/';
   
   if (!user && !isAuthPage && !isPublicPage) {
     // no user, potentially respond by redirecting the user to the login page
