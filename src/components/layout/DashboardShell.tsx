@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 
 type DashboardShellProps = {
-  active: "overview" | "municipalities" | "budget-codes" | "reports";
+  active: "overview" | "municipalities" | "budget-codes" | "imports" | "reports";
   title: string;
   subtitle: string;
   badge?: string;
@@ -20,7 +20,7 @@ const navItems = [
   { href: "/overview", label: "Tableau de bord", key: "overview", icon: BarChart3 },
   { href: "/municipalities", label: "Municipalites", key: "municipalities", icon: Building2 },
   { href: "/budget-codes", label: "Codes budgetaires", key: "budget-codes", icon: Code2 },
-  { href: "#", label: "Donnees Excel", key: "imports", icon: FileSpreadsheet },
+  { href: "/admin/imports", label: "Donnees Excel", key: "imports", icon: FileSpreadsheet },
   { href: "/reports", label: "Rapports", key: "reports", icon: FileDown },
 ] as const;
 
