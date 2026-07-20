@@ -193,7 +193,11 @@ export default function RegisterPage() {
       });
 
       if (error) {
-        toast.error(error.message);
+        console.error("Supabase signUp error:", error);
+        const errorMessage = typeof error.message === 'string' && error.message.trim() !== '' 
+          ? error.message 
+          : JSON.stringify(error);
+        toast.error(errorMessage || "Erreur d'inscription");
         // Go back to step 3 so user can see the error
         setCurrentStep(3);
         return;
@@ -201,14 +205,27 @@ export default function RegisterPage() {
 
       // Supabase security feature: if user exists, it returns a fake user with empty identities
       if (data?.user?.identities?.length === 0) {
-        toast.error("Un compte avec cette adresse email existe déjà. Veuillez vous connecter.");
-        setCurrentStep(3);
-        return;
+        // User already exists in DB. They might be unconfirmed. Let's try to resend the code.
+        const { error: resendError } = await supabase.auth.resend({
+          type: 'signup',
+          email: formData.email,
+        });
+        
+        if (resendError) {
+          toast.error("Un compte avec cette adresse email existe déjà. Veuillez vous connecter.");
+          setCurrentStep(3);
+          return;
+        } else {
+          toast.success("Un nouveau code a été envoyé à votre email !");
+          setIsCodeSent(true);
+          return; // Let the nextStep() function naturally move them to Step 4
+        }
       }
 
       toast.success("Code de vérification envoyé à votre email !");
       setIsCodeSent(true);
-    } catch {
+    } catch (err) {
+      console.error(err);
       toast.error("Une erreur inattendue s'est produite. Veuillez réessayer.");
       setCurrentStep(3);
     }

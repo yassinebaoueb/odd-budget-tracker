@@ -166,3 +166,6 @@ next-env.d.ts
 # Uploaded Excel files (keep in Supabase Storage, not Git)
 *.xlsx
 *.xls
+
+# Temporary upload files
+tmp/
