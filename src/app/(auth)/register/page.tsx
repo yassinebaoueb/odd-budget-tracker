@@ -10,6 +10,7 @@ import {
 import TermsModal from "@/components/TermsModal";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
+import { getRoleHomePath } from "@/lib/roles";
 
 export default function RegisterPage() {
   // --- STEP STATE ---
@@ -37,7 +38,7 @@ export default function RegisterPage() {
     municipality: "",
     password: "",
     confirmPassword: "",
-    accountType: "admin",
+    accountType: "reader",
     terms: false,
   });
 
@@ -171,6 +172,33 @@ export default function RegisterPage() {
 
   // --- SUPABASE AUTH LOGIC ---
 
+  const getAuthErrorMessage = (error: unknown) => {
+    if (!error) {
+      return "Erreur d'inscription.";
+    }
+
+    if (typeof error === "object") {
+      const authError = error as {
+        message?: string;
+        msg?: string;
+        status?: number;
+        code?: number | string;
+        error_code?: string;
+      };
+
+      const message = authError.message || authError.msg;
+      if (message && message !== "{}") {
+        return message;
+      }
+
+      if (authError.status === 500 || authError.code === 500) {
+        return "Supabase n'arrive pas a envoyer l'email de confirmation. Verifiez SMTP/Resend dans Supabase.";
+      }
+    }
+
+    return "Supabase n'arrive pas a envoyer l'email de confirmation. Verifiez SMTP/Resend dans Supabase.";
+  };
+
   // 1. LOGIC: Register the user with Supabase (sends OTP email automatically)
   const sendVerificationCode = async () => {
     setIsCodeSent(false);
@@ -193,11 +221,7 @@ export default function RegisterPage() {
       });
 
       if (error) {
-        console.error("Supabase signUp error:", error);
-        const errorMessage = typeof error.message === 'string' && error.message.trim() !== '' 
-          ? error.message 
-          : JSON.stringify(error);
-        toast.error(errorMessage || "Erreur d'inscription");
+        toast.error(getAuthErrorMessage(error));
         // Go back to step 3 so user can see the error
         setCurrentStep(3);
         return;
@@ -225,8 +249,7 @@ export default function RegisterPage() {
       toast.success("Code de vérification envoyé à votre email !");
       setIsCodeSent(true);
     } catch (err) {
-      console.error(err);
-      toast.error("Une erreur inattendue s'est produite. Veuillez réessayer.");
+      toast.error(getAuthErrorMessage(err));
       setCurrentStep(3);
     }
   };
@@ -258,6 +281,20 @@ export default function RegisterPage() {
 
       toast.success("Vérification réussie !");
       // Success! User is now verified and logged in
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (user) {
+        await (supabase as any)
+          .from("user_profiles")
+          .update({
+            full_name: `${formData.firstName} ${formData.lastName}`.trim(),
+            role: formData.accountType as "admin" | "analyst" | "decision_maker" | "reader",
+          })
+          .eq("user_id", user.id);
+      }
+
       setCurrentStep(5);
     } catch {
       setIsVerifying(false);
@@ -395,6 +432,8 @@ export default function RegisterPage() {
                   <div className="space-y-2">
                     <p className="text-sm font-bold text-slate-700">Choisissez votre rôle</p>
                     <div className="grid grid-cols-2 gap-3">
+                      <div><input type="radio" id="reader" name="accountType" value="reader" checked={formData.accountType === 'reader'} onChange={handleChange} className="hidden peer" /><label htmlFor="reader" className="flex flex-col p-3 border border-slate-200 rounded-xl cursor-pointer peer-checked:border-[#005596] peer-checked:bg-blue-50 transition-all bg-white"><span className="font-semibold text-slate-800 text-sm">Citoyen</span><span className="text-[10px] text-slate-500">Consultation publique</span></label></div>
+                      <div><input type="radio" id="decision_maker" name="accountType" value="decision_maker" checked={formData.accountType === 'decision_maker'} onChange={handleChange} className="hidden peer" /><label htmlFor="decision_maker" className="flex flex-col p-3 border border-slate-200 rounded-xl cursor-pointer peer-checked:border-[#005596] peer-checked:bg-blue-50 transition-all bg-white"><span className="font-semibold text-slate-800 text-sm">Decideur</span><span className="text-[10px] text-slate-500">Decision locale</span></label></div>
                       <div><input type="radio" id="analyst" name="accountType" value="analyst" checked={formData.accountType === 'analyst'} onChange={handleChange} className="hidden peer" /><label htmlFor="analyst" className="flex flex-col p-3 border border-slate-200 rounded-xl cursor-pointer peer-checked:border-[#005596] peer-checked:bg-blue-50 transition-all bg-white"><span className="font-semibold text-slate-800 text-sm">Analyste</span><span className="text-[10px] text-slate-500">Gestion des données</span></label></div>
                       <div><input type="radio" id="admin" name="accountType" value="admin" checked={formData.accountType === 'admin'} onChange={handleChange} className="hidden peer" /><label htmlFor="admin" className="flex flex-col p-3 border border-slate-200 rounded-xl cursor-pointer peer-checked:border-[#005596] peer-checked:bg-blue-50 transition-all bg-white"><span className="font-semibold text-slate-800 text-sm">Administrateur</span><span className="text-[10px] text-slate-500">Accès complet</span></label></div>
                     </div>
@@ -462,7 +501,7 @@ export default function RegisterPage() {
                   </div>
                   <h3 className="text-2xl font-bold text-slate-900 mb-1">C'est fait !</h3>
                   <p className="text-slate-500 text-sm mb-6">Bienvenue sur BUDGET !</p>
-                  <Link href="/overview" className="inline-block w-full py-3 bg-[#005596] text-white text-sm font-medium rounded-xl hover:bg-[#00447a] transition-colors shadow-md shadow-[#005596]/20">
+                  <Link href={getRoleHomePath(formData.accountType)} className="inline-block w-full py-3 bg-[#005596] text-white text-sm font-medium rounded-xl hover:bg-[#00447a] transition-colors shadow-md shadow-[#005596]/20">
                     Accéder au Tableau de Bord
                   </Link>
                 </motion.div>

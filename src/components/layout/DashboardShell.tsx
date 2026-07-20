@@ -3,34 +3,66 @@ import {
   BarChart3,
   Building2,
   Code2,
+  Eye,
   FileDown,
   FileSpreadsheet,
   LogOut,
+  ShieldCheck,
+  UsersRound,
 } from "lucide-react";
+import { roleLabels, type AppRole } from "@/lib/roles";
 
 type DashboardShellProps = {
-  active: "overview" | "municipalities" | "budget-codes" | "imports" | "reports";
+  active:
+    | "admin-home"
+    | "analyst-home"
+    | "decision-home"
+    | "citizen-home"
+    | "overview"
+    | "municipalities"
+    | "budget-codes"
+    | "imports"
+    | "reports";
   title: string;
   subtitle: string;
   badge?: string;
+  role?: AppRole;
   children: React.ReactNode;
 };
 
-const navItems = [
-  { href: "/overview", label: "Tableau de bord", key: "overview", icon: BarChart3 },
-  { href: "/municipalities", label: "Municipalites", key: "municipalities", icon: Building2 },
-  { href: "/budget-codes", label: "Codes budgetaires", key: "budget-codes", icon: Code2 },
-  { href: "/imports", label: "Données Excel", key: "imports", icon: FileSpreadsheet },
-  { href: "/reports", label: "Rapports", key: "reports", icon: FileDown },
-] as const;
+const navItemsByRole = {
+  admin: [
+    { href: "/admin", label: "Pilotage admin", key: "admin-home", icon: ShieldCheck },
+    { href: "/municipalities", label: "Municipalites", key: "municipalities", icon: Building2 },
+    { href: "/budget-codes", label: "Codes budgetaires", key: "budget-codes", icon: Code2 },
+    { href: "/admin/imports", label: "Donnees Excel", key: "imports", icon: FileSpreadsheet },
+    { href: "/overview", label: "Dashboard global", key: "overview", icon: BarChart3 },
+    { href: "/reports", label: "Rapports", key: "reports", icon: FileDown },
+  ],
+  analyst: [
+    { href: "/analyste", label: "Espace analyste", key: "analyst-home", icon: BarChart3 },
+    { href: "/overview", label: "Analyse ODD", key: "overview", icon: BarChart3 },
+    { href: "/reports", label: "Rapports", key: "reports", icon: FileDown },
+  ],
+  decision_maker: [
+    { href: "/decideur", label: "Decision locale", key: "decision-home", icon: UsersRound },
+  ],
+  reader: [
+    { href: "/citoyen", label: "Espace citoyen", key: "citizen-home", icon: Eye },
+  ],
+} as const;
 
 export default function DashboardShell({
   active,
   title,
   subtitle,
-  badge = "Analyste",
+  badge,
+  role = "analyst",
   children,
 }: DashboardShellProps) {
+  const navItems = navItemsByRole[role];
+  const resolvedBadge = badge ?? roleLabels[role];
+
   return (
     <div className="min-h-screen bg-[#f6f9fc] text-slate-900 flex">
       <aside className="w-64 border-r border-slate-200 bg-white p-6 hidden md:flex flex-col shadow-sm relative z-10">
@@ -86,7 +118,7 @@ export default function DashboardShell({
           </div>
           <div className="px-4 py-2 bg-blue-50 text-[#005596] rounded-full text-sm font-semibold border border-blue-100 shadow-sm flex items-center gap-2 w-fit">
             <div className="w-2 h-2 rounded-full bg-green-500" />
-            {badge}
+            {resolvedBadge}
           </div>
         </header>
 

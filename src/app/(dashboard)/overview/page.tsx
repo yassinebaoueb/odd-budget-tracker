@@ -82,7 +82,7 @@ export default function OverviewPage() {
       active="overview"
       title="Tableau de bord ODD"
       subtitle="Module 7 - Suivi, comparaison et visualisation des engagements budgetaires"
-      badge="Analyste"
+      role="analyst"
     >
       <div className="module-stack">
         <section className="module-hero">

@@ -7,6 +7,7 @@ import { Eye, EyeOff, Mail, Lock, ArrowRight, CheckCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { useEffect } from "react";
+import { getRoleHomePath } from "@/lib/roles";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -35,13 +36,13 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       const searchParams = new URLSearchParams(window.location.search);
-      const nextUrl = searchParams.get('next') || '/overview';
+      const nextUrl = searchParams.get('next');
       
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=${nextUrl}`,
+          redirectTo: `${window.location.origin}/auth/callback${nextUrl ? `?next=${nextUrl}` : ""}`,
           queryParams: {
             prompt: 'select_account',
           },
@@ -61,7 +62,7 @@ export default function LoginPage() {
 
     try {
       const supabase = createClient();
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
@@ -73,10 +74,15 @@ export default function LoginPage() {
       }
 
       toast.success("Connexion réussie !");
-      // Success! Redirect to requested URL or dashboard
       const searchParams = new URLSearchParams(window.location.search);
-      const nextUrl = searchParams.get('next') || '/overview';
-      window.location.href = nextUrl;
+      const nextUrl = searchParams.get('next');
+      const { data: profile } = await (supabase as any)
+        .from("user_profiles")
+        .select("role")
+        .eq("user_id", data.user.id)
+        .single();
+
+      window.location.href = nextUrl || getRoleHomePath(profile?.role);
     } catch {
       toast.error("Une erreur inattendue s'est produite.");
       setIsLoading(false);

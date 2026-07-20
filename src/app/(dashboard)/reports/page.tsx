@@ -134,7 +134,7 @@ export default function ReportsPage() {
       active="reports"
       title="Export des rapports"
       subtitle="Module 8 - PDF, Excel et fiches synthetiques"
-      badge="Analyste"
+      role="analyst"
     >
       <div className="module-stack">
         <section className="module-hero reports-no-print">

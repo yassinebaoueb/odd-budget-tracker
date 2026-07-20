@@ -295,7 +295,7 @@ export default function BudgetCodesPage() {
       active="budget-codes"
       title="Gestion des codes budgetaires"
       subtitle="Module 4 - Base de reference des codes budgetaires"
-      badge="Admin"
+      role="admin"
     >
       <div className="module-stack">
         <section className="module-hero">
