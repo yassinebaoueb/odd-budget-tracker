@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
       .eq("user_id", user.id)
       .single();
 
-    if (!profile || profile.role !== "admin") {
+    if (!profile || (profile as any).role !== "admin") {
       return NextResponse.json(
         { status: "error", message: "Admin access required" },
         { status: 403 }
@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
     }
 
     const muniCodeToId = new Map<string, string>();
-    for (const m of municipalities || []) {
+    for (const m of (municipalities as any[]) || []) {
       if (m.municipality_code) {
         muniCodeToId.set(m.municipality_code, m.id);
       }
@@ -135,7 +135,7 @@ export async function POST(request: NextRequest) {
       .in("code", budgetCodes);
 
     const codeToId = new Map<string, string>();
-    for (const bc of dbBudgetCodes || []) {
+    for (const bc of (dbBudgetCodes as any[]) || []) {
       codeToId.set(bc.code, bc.id);
     }
 
@@ -164,10 +164,10 @@ export async function POST(request: NextRequest) {
             file_size_bytes,
             status: "validated" as const,
             total_lines_extracted: muniRows.length,
-            imported_by: profile.id,
-            validated_by: profile.id,
+            imported_by: (profile as any).id,
+            validated_by: (profile as any).id,
             validated_at: new Date().toISOString(),
-          },
+          } as any,
           {
             onConflict: "municipality_id,year",
           }
@@ -186,13 +186,13 @@ export async function POST(request: NextRequest) {
       await adminClient
         .from("budget_lines")
         .delete()
-        .eq("budget_import_id", importRecord.id);
+        .eq("budget_import_id", (importRecord as any).id);
 
       // Prepare budget_lines for batch insert
       const budgetLines = muniRows.map((row, idx) => {
         const budgetCodeId = codeToId.get(row.budget_code) || null;
         return {
-          budget_import_id: importRecord.id,
+          budget_import_id: (importRecord as any).id,
           municipality_id: municipalityId,
           year: row.year,
           budget_code: row.budget_code,
@@ -212,7 +212,7 @@ export async function POST(request: NextRequest) {
         const batch = budgetLines.slice(i, i + BATCH_SIZE);
         const { error: insertError } = await adminClient
           .from("budget_lines")
-          .insert(batch);
+          .insert(batch as any);
 
         if (insertError) {
           results.errors.push(

@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
       .eq("user_id", user.id)
       .single();
 
-    if (!profile || profile.role !== "admin") {
+    if (!profile || (profile as any).role !== "admin") {
       return NextResponse.json(
         { status: "error", message: "Admin access required" },
         { status: 403 }
