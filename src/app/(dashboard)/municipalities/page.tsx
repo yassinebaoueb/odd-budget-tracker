@@ -9,161 +9,75 @@ import {
   Pencil,
   Plus,
   Power,
-  RotateCcw,
-  Save,
   Search,
   ChevronLeft,
   ChevronRight,
+  Save,
   Trash2,
   Users,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-
-type Municipality = {
-  id: number;
-  nameFr: string;
-  nameAr: string;
-  governorate: string;
-  code: string;
-  population: number;
-  years: string;
-  isActive: boolean;
-};
+import { useMemo, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useMunicipalities, MunicipalityWithGovernorate } from "@/hooks/useMunicipalities";
 
 type MunicipalityForm = {
   nameFr: string;
   nameAr: string;
-  governorate: string;
+  governorateId: string;
   code: string;
   population: string;
-  years: string;
 };
 
 const emptyForm: MunicipalityForm = {
   nameFr: "",
   nameAr: "",
-  governorate: "Tunis",
+  governorateId: "",
   code: "",
   population: "",
-  years: "",
 };
 
-const initialMunicipalities: Municipality[] = [
-  {
-    id: 1,
-    nameFr: "Municipalite de Tunis",
-    nameAr: "-",
-    governorate: "Tunis",
-    code: "MUN-001",
-    population: 638845,
-    years: "2022, 2023, 2024",
-    isActive: true,
-  },
-  {
-    id: 2,
-    nameFr: "La Marsa",
-    nameAr: "-",
-    governorate: "Tunis",
-    code: "MUN-002",
-    population: 92987,
-    years: "2023, 2024",
-    isActive: true,
-  },
-  {
-    id: 3,
-    nameFr: "Municipalite de Sousse",
-    nameAr: "-",
-    governorate: "Sousse",
-    code: "MUN-031",
-    population: 221530,
-    years: "2021, 2022, 2023",
-    isActive: true,
-  },
-  {
-    id: 4,
-    nameFr: "Municipalite de Sfax",
-    nameAr: "-",
-    governorate: "Sfax",
-    code: "MUN-061",
-    population: 330440,
-    years: "2022, 2023",
-    isActive: false,
-  },
-];
-
-const governorates = [
-  "Tous",
-  "Tunis",
-  "Ariana",
-  "Ben Arous",
-  "Manouba",
-  "Nabeul",
-  "Sousse",
-  "Sfax",
-  "Monastir",
-  "Mahdia",
-];
-
-const editableGovernorates = governorates.filter((item) => item !== "Tous");
-const storageKey = "odd-budget-tracker.municipalities";
-const budgetYearOptions = ["2020", "2021", "2022", "2023", "2024", "2025"];
 const pageSizeOptions = [5, 10, 20, 50];
 
 export default function MunicipalitiesPage() {
-  const [municipalities, setMunicipalities] = useState(initialMunicipalities);
+  const {
+    municipalities,
+    governorates,
+    isLoading,
+    addMunicipality,
+    updateMunicipality,
+    deleteMunicipality,
+    toggleStatus,
+  } = useMunicipalities();
+
   const [search, setSearch] = useState("");
-  const [governorate, setGovernorate] = useState("Tous");
+  const [governorateFilter, setGovernorateFilter] = useState("Tous");
   const [statusFilter, setStatusFilter] = useState("Tous");
-  const [yearFilter, setYearFilter] = useState("Toutes");
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [pageSize, setPageSize] = useState(10);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<MunicipalityForm>(emptyForm);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    const savedMunicipalities = window.localStorage.getItem(storageKey);
-
-    if (savedMunicipalities) {
-      setMunicipalities(JSON.parse(savedMunicipalities) as Municipality[]);
-    }
-  }, []);
-
-  useEffect(() => {
-    window.localStorage.setItem(storageKey, JSON.stringify(municipalities));
-  }, [municipalities]);
-
-  const availableYears = useMemo(() => {
-    const years = municipalities.flatMap((municipality) =>
-      municipality.years.match(/\d{4}/g) ?? []
-    );
-
-    return Array.from(new Set(years)).sort();
-  }, [municipalities]);
 
   const filteredMunicipalities = useMemo(() => {
     return municipalities.filter((municipality) => {
       const normalizedSearch = search.toLowerCase();
       const matchesSearch =
-        municipality.nameFr.toLowerCase().includes(normalizedSearch) ||
-        municipality.code.toLowerCase().includes(normalizedSearch) ||
-        municipality.governorate.toLowerCase().includes(normalizedSearch);
+        municipality.name_fr.toLowerCase().includes(normalizedSearch) ||
+        (municipality.municipality_code || "").toLowerCase().includes(normalizedSearch) ||
+        (municipality.governorates?.name_fr || "").toLowerCase().includes(normalizedSearch);
+      
       const matchesGovernorate =
-        governorate === "Tous" || municipality.governorate === governorate;
+        governorateFilter === "Tous" || municipality.governorate_id.toString() === governorateFilter;
+        
       const matchesStatus =
         statusFilter === "Tous" ||
-        (statusFilter === "Actives" && municipality.isActive) ||
-        (statusFilter === "Inactives" && !municipality.isActive);
-      const matchesYear = yearFilter === "Toutes" || municipality.years.includes(yearFilter);
+        (statusFilter === "Actives" && municipality.is_active) ||
+        (statusFilter === "Inactives" && !municipality.is_active);
 
-      return matchesSearch && matchesGovernorate && matchesStatus && matchesYear;
+      return matchesSearch && matchesGovernorate && matchesStatus;
     });
-  }, [municipalities, search, governorate, statusFilter, yearFilter]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, governorate, statusFilter, yearFilter, pageSize]);
+  }, [municipalities, search, governorateFilter, statusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredMunicipalities.length / pageSize));
   const safeCurrentPage = Math.min(currentPage, totalPages);
@@ -171,19 +85,16 @@ export default function MunicipalitiesPage() {
     ? (safeCurrentPage - 1) * pageSize + 1
     : 0;
   const pageEnd = Math.min(safeCurrentPage * pageSize, filteredMunicipalities.length);
+  
   const paginatedMunicipalities = filteredMunicipalities.slice(
     (safeCurrentPage - 1) * pageSize,
     safeCurrentPage * pageSize
   );
+  
   const paginationPages = Array.from({ length: Math.min(totalPages, 3) }, (_, index) => index + 1);
 
-  const totalPopulation = municipalities.reduce(
-    (total, municipality) => total + municipality.population,
-    0
-  );
-  const activeCount = municipalities.filter((municipality) => municipality.isActive).length;
-  const governorateCount = new Set(municipalities.map((municipality) => municipality.governorate))
-    .size;
+  const activeCount = municipalities.filter((m) => m.is_active).length;
+  const governorateCount = new Set(municipalities.map((m) => m.governorate_id)).size;
 
   const resetForm = () => {
     setEditingId(null);
@@ -191,49 +102,25 @@ export default function MunicipalitiesPage() {
     setError("");
   };
 
-  const selectedYears: string[] = formData.years.match(/\d{4}/g) ?? [];
-
-  const updateSelectedYears = (years: string[]) => {
-    setFormData({ ...formData, years: years.sort().join(", ") });
-  };
-
-  const addBudgetYear = (year: string) => {
-    if (!year || selectedYears.includes(year)) {
-      return;
-    }
-
-    updateSelectedYears([...selectedYears, year]);
-  };
-
-  const removeBudgetYear = (year: string) => {
-    updateSelectedYears(selectedYears.filter((item) => item !== year));
-  };
-
   const validateForm = () => {
-    if (!formData.nameFr.trim()) {
-      return "Le nom de la municipalite est obligatoire.";
-    }
-
-    if (!formData.code.trim()) {
-      return "Le code administratif est obligatoire.";
-    }
-
-    const duplicatedCode = municipalities.some(
-      (municipality) =>
-        municipality.code.toLowerCase() === formData.code.trim().toLowerCase() &&
-        municipality.id !== editingId
-    );
-
-    if (duplicatedCode) {
-      return "Ce code administratif existe deja.";
+    if (!formData.nameFr.trim()) return "Le nom de la municipalité est obligatoire.";
+    if (!formData.governorateId) return "Le gouvernorat est obligatoire.";
+    
+    // Check for duplicate administrative code
+    if (formData.code.trim()) {
+      const duplicatedCode = municipalities.some(
+        (m) =>
+          m.municipality_code?.toLowerCase() === formData.code.trim().toLowerCase() &&
+          m.id !== editingId
+      );
+      if (duplicatedCode) return "Ce code administratif existe déjà.";
     }
 
     return "";
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     const validationError = validateForm();
     if (validationError) {
       setError(validationError);
@@ -241,71 +128,36 @@ export default function MunicipalitiesPage() {
     }
 
     const nextMunicipality = {
-      nameFr: formData.nameFr.trim(),
-      nameAr: formData.nameAr.trim() || "-",
-      governorate: formData.governorate,
-      code: formData.code.trim(),
-      population: Number(formData.population) || 0,
-      years: formData.years.trim() || "Non renseigne",
+      name_fr: formData.nameFr.trim(),
+      name_ar: formData.nameAr.trim() || "-",
+      governorate_id: Number(formData.governorateId),
+      municipality_code: formData.code.trim() || null,
+      population: Number(formData.population) || null,
     };
 
     if (editingId) {
-      setMunicipalities((current) =>
-        current.map((municipality) =>
-          municipality.id === editingId ? { ...municipality, ...nextMunicipality } : municipality
-        )
-      );
+      const success = await updateMunicipality(editingId, nextMunicipality);
+      if (success) resetForm();
     } else {
-      setMunicipalities((current) => [
-        {
-          id: Date.now(),
-          ...nextMunicipality,
-          isActive: true,
-        },
-        ...current,
-      ]);
+      const success = await addMunicipality({
+        ...nextMunicipality,
+        is_active: true,
+      });
+      if (success) resetForm();
     }
-
-    resetForm();
   };
 
-  const editMunicipality = (municipality: Municipality) => {
+  const editMunicipality = (municipality: MunicipalityWithGovernorate) => {
     setEditingId(municipality.id);
     setError("");
     setFormData({
-      nameFr: municipality.nameFr,
-      nameAr: municipality.nameAr === "-" ? "" : municipality.nameAr,
-      governorate: municipality.governorate,
-      code: municipality.code,
+      nameFr: municipality.name_fr,
+      nameAr: municipality.name_ar === "-" ? "" : municipality.name_ar,
+      governorateId: String(municipality.governorate_id),
+      code: municipality.municipality_code || "",
       population: municipality.population ? String(municipality.population) : "",
-      years: municipality.years === "Non renseigne" ? "" : municipality.years,
     });
-  };
-
-  const toggleMunicipalityStatus = (id: number) => {
-    setMunicipalities((current) =>
-      current.map((municipality) =>
-        municipality.id === id
-          ? { ...municipality, isActive: !municipality.isActive }
-          : municipality
-      )
-    );
-  };
-
-  const deleteMunicipality = (id: number) => {
-    setMunicipalities((current) => current.filter((municipality) => municipality.id !== id));
-    if (editingId === id) {
-      resetForm();
-    }
-  };
-
-  const resetDemoData = () => {
-    setMunicipalities(initialMunicipalities);
-    setSearch("");
-    setGovernorate("Tous");
-    setStatusFilter("Tous");
-    setYearFilter("Toutes");
-    resetForm();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const exportCsv = () => {
@@ -315,17 +167,15 @@ export default function MunicipalitiesPage() {
       "Gouvernorat",
       "Code administratif",
       "Population",
-      "Annees budgetaires",
       "Statut",
     ];
-    const rows = filteredMunicipalities.map((municipality) => [
-      municipality.nameFr,
-      municipality.nameAr,
-      municipality.governorate,
-      municipality.code,
-      String(municipality.population),
-      municipality.years,
-      municipality.isActive ? "Actif" : "Inactif",
+    const rows = filteredMunicipalities.map((m) => [
+      m.name_fr,
+      m.name_ar,
+      m.governorates?.name_fr || "Inconnu",
+      m.municipality_code || "-",
+      String(m.population || "-"),
+      m.is_active ? "Actif" : "Inactif",
     ]);
     const csv = [header, ...rows]
       .map((row) => row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(","))
@@ -343,19 +193,18 @@ export default function MunicipalitiesPage() {
   return (
     <DashboardShell
       active="municipalities"
-      title="Gestion des municipalites"
+      title="Gestion des municipalités"
       subtitle="Module 2 - Ajouter, modifier et suivre les communes tunisiennes"
       badge="Admin"
     >
       <div className="module-stack">
         <section className="module-hero">
           <div>
-            <p className="module-stat-label">Referentiel territorial</p>
+            <p className="module-stat-label">Référentiel territorial</p>
             <h2 className="module-hero-title">Base des communes tunisiennes</h2>
             <p className="module-hero-text">
-              Ce module centralise les informations des municipalites: nom,
-              gouvernorat, code administratif, population et annees budgetaires
-              disponibles.
+              Ce module centralise les informations des municipalités: nom,
+              gouvernorat, code administratif, et population.
             </p>
           </div>
           <div className="module-hero-mark">
@@ -365,18 +214,18 @@ export default function MunicipalitiesPage() {
 
         <div className="module-stats-grid">
           <StatCard
-            title="Municipalites"
-            value={municipalities.length.toString()}
+            title="Municipalités"
+            value={isLoading ? "-" : municipalities.length.toString()}
             icon={<Building2 className="w-6 h-6" />}
           />
           <StatCard
             title="Communes actives"
-            value={activeCount.toString()}
+            value={isLoading ? "-" : activeCount.toString()}
             icon={<CheckCircle2 className="w-6 h-6" />}
           />
           <StatCard
             title="Gouvernorats"
-            value={governorateCount.toString()}
+            value={isLoading ? "-" : governorateCount.toString()}
             icon={<Users className="w-6 h-6" />}
           />
         </div>
@@ -387,7 +236,7 @@ export default function MunicipalitiesPage() {
               <div>
                 <h2 className="module-card-title">Liste des communes</h2>
                 <p className="module-card-subtitle">
-                  {filteredMunicipalities.length} resultat(s) sur {municipalities.length}
+                  {filteredMunicipalities.length} résultat(s) sur {municipalities.length}
                 </p>
               </div>
               <div className="module-toolbar">
@@ -395,53 +244,43 @@ export default function MunicipalitiesPage() {
                   <Search />
                   <input
                     value={search}
-                    onChange={(event) => setSearch(event.target.value)}
+                    onChange={(event) => {
+                      setSearch(event.target.value);
+                      setCurrentPage(1);
+                    }}
                     placeholder="Rechercher..."
                     className="module-control"
                   />
                 </div>
                 <select
-                  value={governorate}
-                  onChange={(event) => setGovernorate(event.target.value)}
+                  value={governorateFilter}
+                  onChange={(event) => {
+                    setGovernorateFilter(event.target.value);
+                    setCurrentPage(1);
+                  }}
                   className="module-control"
                 >
-                  {governorates.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
+                  <option value="Tous">Tous les gouvernorats</option>
+                  {governorates.map((gov) => (
+                    <option key={gov.id} value={String(gov.id)}>
+                      {gov.name_fr}
                     </option>
                   ))}
                 </select>
                 <select
                   value={statusFilter}
-                  onChange={(event) => setStatusFilter(event.target.value)}
+                  onChange={(event) => {
+                    setStatusFilter(event.target.value);
+                    setCurrentPage(1);
+                  }}
                   className="module-control"
                 >
                   <option value="Tous">Tous les statuts</option>
                   <option value="Actives">Actives</option>
                   <option value="Inactives">Inactives</option>
                 </select>
-                <select
-                  value={yearFilter}
-                  onChange={(event) => setYearFilter(event.target.value)}
-                  className="module-control"
-                >
-                  <option value="Toutes">Toutes les annees</option>
-                  {availableYears.map((year) => (
-                    <option key={year} value={year}>
-                      {year}
-                    </option>
-                  ))}
-                </select>
                 <button type="button" className="module-icon-button" title="Exporter CSV" onClick={exportCsv}>
                   <Download className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  className="module-icon-button"
-                  title="Reinitialiser les donnees demo"
-                  onClick={resetDemoData}
-                >
-                  <RotateCcw className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -454,72 +293,101 @@ export default function MunicipalitiesPage() {
                     <th>Gouvernorat</th>
                     <th>Code</th>
                     <th>Population</th>
-                    <th>Annees</th>
                     <th>Statut</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {paginatedMunicipalities.map((municipality) => (
-                    <tr key={municipality.id}>
-                      <td>
-                        <p className="table-main-text">{municipality.nameFr}</p>
-                        <p className="table-muted-text">{municipality.nameAr}</p>
-                      </td>
-                      <td>{municipality.governorate}</td>
-                      <td>
-                        <span className="code-chip">{municipality.code}</span>
-                      </td>
-                      <td>{new Intl.NumberFormat("fr-FR").format(municipality.population)}</td>
-                      <td>
-                        <YearBadges years={municipality.years} />
-                      </td>
-                      <td>
-                        <span
-                          className={`status-chip ${
-                            municipality.isActive ? "active" : "inactive"
-                          }`}
-                        >
-                          {municipality.isActive ? "Actif" : "Inactif"}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="module-actions">
-                          <button
-                            type="button"
-                            className="module-icon-button"
-                            title="Modifier"
-                            onClick={() => editMunicipality(municipality)}
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            className="module-icon-button"
-                            title={municipality.isActive ? "Desactiver" : "Activer"}
-                            onClick={() => toggleMunicipalityStatus(municipality.id)}
-                          >
-                            <Power className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            className="module-icon-button danger"
-                            title="Supprimer"
-                            onClick={() => deleteMunicipality(municipality.id)}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
+                  {isLoading ? (
+                    <TableSkeletonRows rows={5} columns={6} />
+                  ) : paginatedMunicipalities.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-8 text-slate-500">
+                        Aucune commune ne correspond à vos critères.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    <AnimatePresence mode="popLayout">
+                      {paginatedMunicipalities.map((municipality) => (
+                        <motion.tr
+                          key={municipality.id}
+                          layout
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.95 }}
+                          transition={{ duration: 0.2 }}
+                        >
+                          <td>
+                            <p className="table-main-text">{municipality.name_fr}</p>
+                            <p className="table-muted-text">{municipality.name_ar}</p>
+                          </td>
+                          <td>{municipality.governorates?.name_fr || "-"}</td>
+                          <td>
+                            {municipality.municipality_code ? (
+                              <span className="code-chip">{municipality.municipality_code}</span>
+                            ) : (
+                              <span className="text-slate-400">-</span>
+                            )}
+                          </td>
+                          <td>
+                            {municipality.population
+                              ? new Intl.NumberFormat("fr-FR").format(municipality.population)
+                              : "-"}
+                          </td>
+                          <td>
+                            <span
+                              className={`status-chip ${
+                                municipality.is_active ? "active" : "inactive"
+                              }`}
+                            >
+                              {municipality.is_active ? "Actif" : "Inactif"}
+                            </span>
+                          </td>
+                          <td>
+                            <div className="module-actions">
+                              <motion.button
+                                whileHover={{ scale: 1.05 }}
+                                whileTap={{ scale: 0.95 }}
+                                type="button"
+                                className="module-icon-button"
+                                title="Modifier"
+                                onClick={() => editMunicipality(municipality)}
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </motion.button>
+                              <motion.button
+                                whileHover={{ scale: 1.05 }}
+                                whileTap={{ scale: 0.95 }}
+                                type="button"
+                                className="module-icon-button"
+                                title={municipality.is_active ? "Désactiver" : "Activer"}
+                                onClick={() => toggleStatus(municipality.id, municipality.is_active)}
+                              >
+                                <Power className="w-4 h-4" />
+                              </motion.button>
+                              <motion.button
+                                whileHover={{ scale: 1.05 }}
+                                whileTap={{ scale: 0.95 }}
+                                type="button"
+                                className="module-icon-button danger"
+                                title="Supprimer"
+                                onClick={() => deleteMunicipality(municipality.id)}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </motion.button>
+                            </div>
+                          </td>
+                        </motion.tr>
+                      ))}
+                    </AnimatePresence>
+                  )}
                 </tbody>
               </table>
             </div>
 
             <div className="module-pagination">
               <p>
-                Affichage de {pageStart} a {pageEnd} sur {filteredMunicipalities.length} entrees
+                Affichage de {pageStart} à {pageEnd} sur {filteredMunicipalities.length} entrées
               </p>
               <div className="module-pagination-controls">
                 <button
@@ -563,7 +431,10 @@ export default function MunicipalitiesPage() {
               </div>
               <select
                 value={pageSize}
-                onChange={(event) => setPageSize(Number(event.target.value))}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setCurrentPage(1);
+                }}
                 className="module-page-size"
               >
                 {pageSizeOptions.map((size) => (
@@ -585,7 +456,7 @@ export default function MunicipalitiesPage() {
                   {editingId ? "Modifier la commune" : "Ajouter une commune"}
                 </h2>
                 <p className="module-card-subtitle">
-                  {editingId ? "Mise a jour locale." : "Creation locale avant connexion Supabase."}
+                  {editingId ? "Mise à jour dans Supabase." : "Création dans la base de données."}
                 </p>
               </div>
             </div>
@@ -593,12 +464,12 @@ export default function MunicipalitiesPage() {
             {error && <p className="module-error">{error}</p>}
 
             <form onSubmit={handleSubmit} className="module-form">
-              <Field label="Nom en francais">
+              <Field label="Nom en français">
                 <input
                   value={formData.nameFr}
                   onChange={(event) => setFormData({ ...formData, nameFr: event.target.value })}
                   className={fieldClassName}
-                  placeholder="Municipalite de ..."
+                  placeholder="Municipalité de ..."
                 />
               </Field>
               <Field label="Nom en arabe">
@@ -611,15 +482,16 @@ export default function MunicipalitiesPage() {
               </Field>
               <Field label="Gouvernorat">
                 <select
-                  value={formData.governorate}
+                  value={formData.governorateId}
                   onChange={(event) =>
-                    setFormData({ ...formData, governorate: event.target.value })
+                    setFormData({ ...formData, governorateId: event.target.value })
                   }
                   className={fieldClassName}
                 >
-                  {editableGovernorates.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
+                  <option value="" disabled>Sélectionner un gouvernorat</option>
+                  {governorates.map((gov) => (
+                    <option key={gov.id} value={String(gov.id)}>
+                      {gov.name_fr}
                     </option>
                   ))}
                 </select>
@@ -644,76 +516,34 @@ export default function MunicipalitiesPage() {
                   placeholder="0"
                 />
               </Field>
-              <Field label="Annees budgetaires disponibles">
-                <div className="module-year-select">
-                  <div className="module-year-tags">
-                    {selectedYears.length ? (
-                      selectedYears.map((year) => (
-                        <button
-                          key={year}
-                          type="button"
-                          className="module-year-tag"
-                          onClick={() => removeBudgetYear(year)}
-                        >
-                          {year}
-                          <X className="w-3 h-3" />
-                        </button>
-                      ))
-                    ) : (
-                      <span className="module-year-placeholder">Selectionner les annees</span>
-                    )}
-                  </div>
-                  <select
-                    value=""
-                    onChange={(event) => addBudgetYear(event.target.value)}
-                    className="module-year-dropdown"
-                  >
-                    <option value="">Ajouter</option>
-                    {budgetYearOptions
-                      .filter((year) => !selectedYears.includes(year))
-                      .map((year) => (
-                        <option key={year} value={year}>
-                          {year}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              </Field>
 
-              <button type="submit" className="module-primary-button">
+              <motion.button 
+                whileHover={{ scale: 1.01 }}
+                whileTap={{ scale: 0.98 }}
+                type="submit" 
+                className="module-primary-button"
+              >
                 {editingId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                 {editingId ? "Enregistrer" : "Ajouter la commune"}
-              </button>
+              </motion.button>
 
               {editingId && (
-                <button type="button" className="module-secondary-button" onClick={resetForm}>
+                <motion.button 
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.98 }}
+                  type="button" 
+                  className="module-secondary-button" 
+                  onClick={resetForm}
+                >
                   <X className="w-4 h-4" />
                   Annuler la modification
-                </button>
+                </motion.button>
               )}
             </form>
           </section>
         </div>
       </div>
     </DashboardShell>
-  );
-}
-
-function YearBadges({ years }: { years: string }) {
-  const parsedYears = years.match(/\d{4}/g) ?? [];
-
-  if (!parsedYears.length) {
-    return <span className="table-muted-text">Non renseigne</span>;
-  }
-
-  return (
-    <div className="module-year-badges">
-      {parsedYears.map((year) => (
-        <span key={year} className="module-year-badge">
-          {year}
-        </span>
-      ))}
-    </div>
   );
 }
 
@@ -729,13 +559,16 @@ function StatCard({
   icon: React.ReactNode;
 }) {
   return (
-    <div className="module-stat-card">
+    <motion.div 
+      whileHover={{ y: -2, boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)" }}
+      className="module-stat-card transition-shadow"
+    >
       <div className="module-stat-icon">{icon}</div>
       <div>
         <p className="module-stat-label">{title}</p>
         <p className="module-stat-value">{value}</p>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -745,5 +578,21 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <span className="module-field-label">{label}</span>
       {children}
     </label>
+  );
+}
+
+function TableSkeletonRows({ rows, columns }: { rows: number; columns: number }) {
+  return (
+    <>
+      {Array.from({ length: rows }).map((_, rowIndex) => (
+        <tr key={rowIndex}>
+          {Array.from({ length: columns }).map((_, colIndex) => (
+            <td key={colIndex}>
+              <div className="h-5 bg-slate-100 rounded-md animate-pulse w-3/4"></div>
+            </td>
+          ))}
+        </tr>
+      ))}
+    </>
   );
 }

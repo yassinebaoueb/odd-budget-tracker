@@ -20,7 +20,7 @@ const navItems = [
   { href: "/overview", label: "Tableau de bord", key: "overview", icon: BarChart3 },
   { href: "/municipalities", label: "Municipalites", key: "municipalities", icon: Building2 },
   { href: "/budget-codes", label: "Codes budgetaires", key: "budget-codes", icon: Code2 },
-  { href: "/admin/imports", label: "Donnees Excel", key: "imports", icon: FileSpreadsheet },
+  { href: "/imports", label: "Données Excel", key: "imports", icon: FileSpreadsheet },
   { href: "/reports", label: "Rapports", key: "reports", icon: FileDown },
 ] as const;
 

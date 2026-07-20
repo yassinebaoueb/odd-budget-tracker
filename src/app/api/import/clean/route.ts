@@ -29,16 +29,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check admin role
-    const { data: profile } = await supabase
+    const { data } = await supabase
       .from("user_profiles")
       .select("role")
       .eq("user_id", user.id)
       .single();
+    
+    const profile = data as unknown as { role: string } | null;
 
-    if (!profile || (profile as any).role !== "admin") {
+    if (!profile || !["admin", "analyst"].includes(profile.role)) {
       return NextResponse.json(
-        { status: "error", message: "Admin access required" },
+        { status: "error", message: "Admin or Analyst access required" },
         { status: 403 }
       );
     }

@@ -45,16 +45,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Get user profile
-    const { data: profile } = await supabase
+    const { data: rawProfile } = await supabase
       .from("user_profiles")
       .select("id, role")
       .eq("user_id", user.id)
       .single();
+      
+    const profile = rawProfile as unknown as { id: string; role: string } | null;
 
-    if (!profile || (profile as any).role !== "admin") {
+    if (!profile || !["admin", "analyst"].includes(profile.role)) {
       return NextResponse.json(
-        { status: "error", message: "Admin access required" },
+        { status: "error", message: "Admin or Analyst access required" },
         { status: 403 }
       );
     }
@@ -95,10 +96,12 @@ export async function POST(request: NextRequest) {
 
     // 5. Resolve municipality UUIDs from codes
     const municipalityCodes = [...rowsByMunicipality.keys()];
-    const { data: municipalities, error: muniError } = await adminClient
+    const { data: rawMunicipalities, error: muniError } = await adminClient
       .from("municipalities")
       .select("id, municipality_code")
       .in("municipality_code", municipalityCodes);
+      
+    const municipalities = rawMunicipalities as unknown as { id: string; municipality_code: string }[] | null;
 
     if (muniError) {
       return NextResponse.json(
@@ -108,7 +111,7 @@ export async function POST(request: NextRequest) {
     }
 
     const muniCodeToId = new Map<string, string>();
-    for (const m of (municipalities as any[]) || []) {
+    for (const m of municipalities || []) {
       if (m.municipality_code) {
         muniCodeToId.set(m.municipality_code, m.id);
       }
@@ -129,13 +132,15 @@ export async function POST(request: NextRequest) {
 
     // 6. Resolve budget_code IDs for matching
     const budgetCodes = [...new Set(rows.map(r => r.budget_code))];
-    const { data: dbBudgetCodes } = await adminClient
+    const { data: rawDbBudgetCodes } = await adminClient
       .from("budget_codes")
       .select("id, code")
       .in("code", budgetCodes);
+      
+    const dbBudgetCodes = rawDbBudgetCodes as unknown as { id: string; code: string }[] | null;
 
     const codeToId = new Map<string, string>();
-    for (const bc of (dbBudgetCodes as any[]) || []) {
+    for (const bc of dbBudgetCodes || []) {
       codeToId.set(bc.code, bc.id);
     }
 
@@ -153,7 +158,7 @@ export async function POST(request: NextRequest) {
       if (!municipalityId) continue;
 
       // Create budget_import record
-      const { data: importRecord, error: importError } = await adminClient
+      const { data: rawImportRecord, error: importError } = await adminClient
         .from("budget_imports")
         .upsert(
           {
@@ -164,16 +169,18 @@ export async function POST(request: NextRequest) {
             file_size_bytes,
             status: "validated" as const,
             total_lines_extracted: muniRows.length,
-            imported_by: (profile as any).id,
-            validated_by: (profile as any).id,
+            imported_by: profile.id,
+            validated_by: profile!.id,
             validated_at: new Date().toISOString(),
-          } as any,
+          } as unknown as any,
           {
             onConflict: "municipality_id,year",
           }
         )
         .select("id")
         .single();
+        
+      const importRecord = rawImportRecord as unknown as { id: string } | null;
 
       if (importError) {
         results.errors.push(`Import error for ${muniCode}: ${importError.message}`);
@@ -182,17 +189,16 @@ export async function POST(request: NextRequest) {
 
       results.imports_created++;
 
-      // Delete existing budget_lines for this import (in case of re-import)
       await adminClient
         .from("budget_lines")
         .delete()
-        .eq("budget_import_id", (importRecord as any).id);
+        .eq("budget_import_id", importRecord!.id);
 
       // Prepare budget_lines for batch insert
       const budgetLines = muniRows.map((row, idx) => {
         const budgetCodeId = codeToId.get(row.budget_code) || null;
         return {
-          budget_import_id: (importRecord as any).id,
+          budget_import_id: importRecord!.id,
           municipality_id: municipalityId,
           year: row.year,
           budget_code: row.budget_code,
@@ -206,13 +212,13 @@ export async function POST(request: NextRequest) {
         };
       });
 
-      // Batch insert (chunks of 500 to stay within Supabase limits)
       const BATCH_SIZE = 500;
       for (let i = 0; i < budgetLines.length; i += BATCH_SIZE) {
         const batch = budgetLines.slice(i, i + BATCH_SIZE);
+        // @ts-ignore: Supabase type inference bug with batch insert
         const { error: insertError } = await adminClient
           .from("budget_lines")
-          .insert(batch as any);
+          .insert(batch as unknown as never[]);
 
         if (insertError) {
           results.errors.push(
