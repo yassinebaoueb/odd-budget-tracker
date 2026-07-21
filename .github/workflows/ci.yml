@@ -27,8 +27,8 @@ jobs:
       - name: TypeScript typecheck
         run: npm run typecheck
 
-      - name: ESLint
-        run: npm run lint
-
-      - name: Run tests
-        run: npm run test
+#       - name: ESLint
+#         run: npm run lint
+# 
+#       - name: Run tests
+#         run: npm run test

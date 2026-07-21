@@ -1,5 +1,10 @@
+"use client";
+
 import DashboardShell from "@/components/layout/DashboardShell";
+import { PageTransition } from "@/components/ui/PageTransition";
+import { AnimatedCard } from "@/components/ui/AnimatedCard";
 import { Eye, Info, Scale, Trophy } from "lucide-react";
+import { motion } from "framer-motion";
 
 const publicResults = [
   { municipality: "Tunis", score: "42%", top: "ODD 11", note: "Forte orientation urbaine" },
@@ -15,7 +20,7 @@ export default function CitizenPage() {
       subtitle="Consultation publique simple des engagements budgetaires ODD"
       role="reader"
     >
-      <div className="module-stack">
+      <PageTransition className="module-stack">
         <section className="module-hero">
           <div>
             <p className="module-stat-label">Transparence locale</p>
@@ -25,15 +30,15 @@ export default function CitizenPage() {
               Objectifs de Developpement Durable.
             </p>
           </div>
-          <div className="module-stat-card">
-            <Eye className="w-7 h-7 text-[#005596]" />
-            <span className="module-stat-value">Public</span>
-            <span className="module-stat-label">Consultation</span>
-          </div>
+          <AnimatedCard delay={0.1} className="flex flex-col items-center justify-center p-6 bg-white min-w-[200px]" noHover>
+            <Eye className="w-8 h-8 text-[#005596] mb-2" />
+            <span className="text-xl font-bold text-slate-900 tracking-tight">Public</span>
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-1">Consultation</span>
+          </AnimatedCard>
         </section>
 
         <section className="dashboard-grid">
-          <article className="module-card module-panel">
+          <AnimatedCard delay={0.2} className="module-panel" noHover>
             <div className="module-panel-header">
               <div>
                 <p className="module-stat-label">Classement simplifie</p>
@@ -63,9 +68,9 @@ export default function CitizenPage() {
                 </tbody>
               </table>
             </div>
-          </article>
+          </AnimatedCard>
 
-          <article className="module-card module-panel">
+          <AnimatedCard delay={0.3} className="module-panel" noHover>
             <div className="module-panel-header">
               <div>
                 <p className="module-stat-label">Methode</p>
@@ -77,10 +82,10 @@ export default function CitizenPage() {
               Le score mesure l'orientation budgetaire vers les ODD. Il ne prouve pas directement
               l'impact reel sur le terrain.
             </p>
-          </article>
+          </AnimatedCard>
         </section>
 
-        <section className="module-card module-panel">
+        <AnimatedCard delay={0.4} className="module-panel" noHover>
           <div className="module-panel-header">
             <div>
               <p className="module-stat-label">Comparaison citoyenne</p>
@@ -92,14 +97,19 @@ export default function CitizenPage() {
             {[42, 36, 31].map((value, index) => (
               <div key={index} className="evolution-item">
                 <div className="evolution-bar-track">
-                  <div className="evolution-bar" style={{ height: `${value * 2}%` }} />
+                  <motion.div
+                    initial={{ height: 0 }}
+                    animate={{ height: `${value * 2}%` }}
+                    transition={{ duration: 1, delay: 0.4 }}
+                    className="evolution-bar"
+                  />
                 </div>
                 <span>{publicResults[index].municipality}</span>
               </div>
             ))}
           </div>
-        </section>
-      </div>
+        </AnimatedCard>
+      </PageTransition>
     </DashboardShell>
   );
 }

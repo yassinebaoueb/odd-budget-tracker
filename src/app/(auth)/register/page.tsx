@@ -190,11 +190,11 @@ export default function RegisterPage() {
       }
 
       if (authError.status === 500 || authError.code === 500) {
-        return "Supabase n'arrive pas a envoyer l'email de confirmation. Verifiez SMTP/Resend dans Supabase.";
+        return "Supabase n'arrive pas a envoyer l'email de confirmation. Verifiez SMTP/Mailtrap dans Supabase.";
       }
     }
 
-    return "Supabase n'arrive pas a envoyer l'email de confirmation. Verifiez SMTP/Resend dans Supabase.";
+    return "Supabase n'arrive pas a envoyer l'email de confirmation. Verifiez SMTP/Mailtrap dans Supabase.";
   };
 
   // 1. LOGIC: Register the user with Supabase (sends OTP email automatically)

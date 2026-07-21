@@ -1,5 +1,11 @@
+"use client";
+
 import DashboardShell from "@/components/layout/DashboardShell";
+import { PageTransition } from "@/components/ui/PageTransition";
+import { AnimatedCard } from "@/components/ui/AnimatedCard";
+import { AnimatedKPI } from "@/components/ui/AnimatedKPI";
 import { AlertTriangle, Building2, LineChart, Target, TrendingUp } from "lucide-react";
+import { motion } from "framer-motion";
 
 const priorities = [
   { label: "ODD 11", title: "Villes durables", value: "28%", status: "Priorite forte" },
@@ -15,7 +21,7 @@ export default function DecisionMakerPage() {
       subtitle="Lecture strategique des priorites budgetaires de votre municipalite"
       role="decision_maker"
     >
-      <div className="module-stack">
+      <PageTransition className="module-stack">
         <section className="module-hero">
           <div>
             <p className="module-stat-label">Aide a la decision</p>
@@ -25,15 +31,18 @@ export default function DecisionMakerPage() {
               les arbitrages budgetaires locaux.
             </p>
           </div>
-          <div className="module-stat-card">
-            <TrendingUp className="w-7 h-7 text-[#005596]" />
-            <span className="module-stat-value">42%</span>
-            <span className="module-stat-label">Score ODD global</span>
-          </div>
+          <AnimatedKPI
+            title="Score ODD global"
+            value={42}
+            suffix="%"
+            icon={<TrendingUp className="w-5 h-5" />}
+            trend="up"
+            trendValue="+3%"
+          />
         </section>
 
         <section className="dashboard-grid">
-          <article className="module-card module-panel">
+          <AnimatedCard delay={0.2} className="module-panel" noHover>
             <div className="module-panel-header">
               <div>
                 <p className="module-stat-label">Municipalite suivie</p>
@@ -45,9 +54,9 @@ export default function DecisionMakerPage() {
               Engagement fort envers les infrastructures urbaines, la proprete et les services de
               proximite. Les axes climat et energie durable restent a consolider.
             </p>
-          </article>
+          </AnimatedCard>
 
-          <article className="module-card module-panel">
+          <AnimatedCard delay={0.3} className="module-panel" noHover>
             <div className="module-panel-header">
               <div>
                 <p className="module-stat-label">Point d'attention</p>
@@ -59,10 +68,10 @@ export default function DecisionMakerPage() {
               Les depenses liees au climat, a l'energie propre et a l'inclusion sociale sont encore
               limitees dans la structure budgetaire analysee.
             </p>
-          </article>
+          </AnimatedCard>
         </section>
 
-        <section className="module-card module-panel">
+        <AnimatedCard delay={0.4} className="module-panel" noHover>
           <div className="module-panel-header">
             <div>
               <p className="module-stat-label">Priorites budgetaires</p>
@@ -92,9 +101,9 @@ export default function DecisionMakerPage() {
               </tbody>
             </table>
           </div>
-        </section>
+        </AnimatedCard>
 
-        <section className="module-card module-panel">
+        <AnimatedCard delay={0.5} className="module-panel" noHover>
           <div className="module-panel-header">
             <div>
               <p className="module-stat-label">Evolution</p>
@@ -106,14 +115,19 @@ export default function DecisionMakerPage() {
             {[18, 22, 29, 34, 39, 42].map((value, index) => (
               <div key={index} className="evolution-item">
                 <div className="evolution-bar-track">
-                  <div className="evolution-bar" style={{ height: `${value * 2}%` }} />
+                  <motion.div
+                    initial={{ height: 0 }}
+                    animate={{ height: `${value * 2}%` }}
+                    transition={{ duration: 1, delay: 0.5 }}
+                    className="evolution-bar"
+                  />
                 </div>
                 <span>{2020 + index}</span>
               </div>
             ))}
           </div>
-        </section>
-      </div>
+        </AnimatedCard>
+      </PageTransition>
     </DashboardShell>
   );
 }

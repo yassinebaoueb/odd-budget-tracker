@@ -1,5 +1,7 @@
 import Link from "next/link";
 import DashboardShell from "@/components/layout/DashboardShell";
+import { PageTransition } from "@/components/ui/PageTransition";
+import { AnimatedCard } from "@/components/ui/AnimatedCard";
 import { Building2, Code2, FileSpreadsheet, LineChart, Link2, ShieldCheck } from "lucide-react";
 
 const adminCards = [
@@ -43,7 +45,7 @@ export default function AdminHomePage() {
       subtitle="Gestion complete des donnees, des imports, des codes budgetaires et des validations ODD"
       role="admin"
     >
-      <div className="module-stack">
+      <PageTransition className="module-stack">
         <section className="module-hero">
           <div>
             <p className="module-stat-label">Controle de la plateforme</p>
@@ -53,27 +55,31 @@ export default function AdminHomePage() {
               avant leur consultation par les autres profils.
             </p>
           </div>
-          <div className="module-stat-card">
-            <ShieldCheck className="w-7 h-7 text-[#005596]" />
-            <span className="module-stat-value">Acces complet</span>
-            <span className="module-stat-label">Administration</span>
-          </div>
+          <AnimatedCard delay={0.1} className="flex flex-col items-center justify-center p-6 bg-white min-w-[200px]" noHover>
+            <ShieldCheck className="w-8 h-8 text-[#005596] mb-2" />
+            <span className="text-xl font-bold text-slate-900 tracking-tight">Acces complet</span>
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-1">Administration</span>
+          </AnimatedCard>
         </section>
 
-        <section className="role-card-grid">
-          {adminCards.map((card) => {
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {adminCards.map((card, index) => {
             const Icon = card.icon;
 
             return (
-              <Link key={card.title} href={card.href} className="module-card role-card">
-                <Icon className="w-6 h-6 text-[#005596]" />
-                <h3>{card.title}</h3>
-                <p>{card.text}</p>
+              <Link key={card.title} href={card.href} className="block group outline-none">
+                <AnimatedCard delay={0.2 + (index * 0.1)} className="h-full flex flex-col gap-3 group-hover:border-[#005596]/30">
+                  <div className="p-3 bg-blue-50 text-[#005596] w-fit rounded-xl mb-2">
+                    <Icon className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-900">{card.title}</h3>
+                  <p className="text-sm text-slate-500 leading-relaxed">{card.text}</p>
+                </AnimatedCard>
               </Link>
             );
           })}
         </section>
-      </div>
+      </PageTransition>
     </DashboardShell>
   );
 }

@@ -1,6 +1,9 @@
 "use client";
 
 import DashboardShell from "@/components/layout/DashboardShell";
+import { PageTransition } from "@/components/ui/PageTransition";
+import { AnimatedCard } from "@/components/ui/AnimatedCard";
+import { AnimatedKPI } from "@/components/ui/AnimatedKPI";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
@@ -763,7 +766,7 @@ export default function MunicipalitiesPage() {
       subtitle="Module 2 - Ajouter, modifier et suivre les communes tunisiennes"
       role="admin"
     >
-      <div className="module-stack">
+      <PageTransition className="module-stack">
         <section className="module-hero">
           <div>
             <p className="module-stat-label">Referentiel territorial</p>
@@ -782,31 +785,35 @@ export default function MunicipalitiesPage() {
           </div>
         </section>
 
-        <div className="module-stats-grid">
-          <StatCard
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <AnimatedKPI
             title="Municipalites"
-            value={municipalities.length.toString()}
-            icon={<Building2 className="w-6 h-6" />}
+            value={municipalities.length}
+            icon={<Building2 className="w-5 h-5" />}
+            delay={0.1}
           />
-          <StatCard
+          <AnimatedKPI
             title="Communes actives"
-            value={activeCount.toString()}
-            icon={<CheckCircle2 className="w-6 h-6" />}
+            value={activeCount}
+            icon={<CheckCircle2 className="w-5 h-5" />}
+            delay={0.2}
           />
-          <StatCard
+          <AnimatedKPI
             title="Gouvernorats"
-            value={governorateCount.toString()}
-            icon={<Users className="w-6 h-6" />}
+            value={governorateCount}
+            icon={<Users className="w-5 h-5" />}
+            delay={0.3}
           />
-          <StatCard
+          <AnimatedKPI
             title="Budgets importes"
-            value={totalBudgetImports.toString()}
-            icon={<Upload className="w-6 h-6" />}
+            value={totalBudgetImports}
+            icon={<Upload className="w-5 h-5" />}
+            delay={0.4}
           />
         </div>
 
         <div className="module-grid">
-          <section className="module-card">
+          <AnimatedCard delay={0.5}>
             <div className="module-card-header">
               <div>
                 <h2 className="module-card-title">Liste des communes</h2>
@@ -1018,9 +1025,9 @@ export default function MunicipalitiesPage() {
                 ))}
               </select>
             </div>
-          </section>
+          </AnimatedCard>
 
-          <section id="municipality-detail" className="module-card module-form-card">
+          <AnimatedCard delay={0.6} id="municipality-detail" className="module-form-card">
             <div className="module-form-intro">
               <div className="module-form-icon">
                 {editingId ? <Pencil className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
@@ -1137,11 +1144,11 @@ export default function MunicipalitiesPage() {
                 </button>
               )}
             </form>
-          </section>
+          </AnimatedCard>
         </div>
 
         <div className="municipality-detail-grid">
-          <section className="module-card module-form-card">
+          <AnimatedCard delay={0.6} className="module-form-card">
             <div className="module-card-header compact-card-header">
               <div>
                 <h2 className="module-card-title">Fiche detail municipalite</h2>
@@ -1190,9 +1197,9 @@ export default function MunicipalitiesPage() {
             ) : (
               <p className="module-card-subtitle">Selectionnez une commune dans le tableau.</p>
             )}
-          </section>
+          </AnimatedCard>
 
-          <section className="module-card module-form-card">
+          <AnimatedCard delay={0.7} className="module-form-card">
             <div className="module-form-intro">
               <div className="module-form-icon">
                 <Upload className="w-5 h-5" />
@@ -1230,9 +1237,9 @@ export default function MunicipalitiesPage() {
               <Upload className="w-4 h-4" />
               Importer la liste
             </button>
-          </section>
+          </AnimatedCard>
         </div>
-      </div>
+      </PageTransition>
     </DashboardShell>
   );
 }
@@ -1399,26 +1406,6 @@ function normalizeMunicipality(municipality: Municipality): Municipality {
     createdAt: municipality.createdAt ?? null,
     updatedAt: municipality.updatedAt ?? null,
   };
-}
-
-function StatCard({
-  title,
-  value,
-  icon,
-}: {
-  title: string;
-  value: string;
-  icon: React.ReactNode;
-}) {
-  return (
-    <div className="module-stat-card">
-      <div className="module-stat-icon">{icon}</div>
-      <div>
-        <p className="module-stat-label">{title}</p>
-        <p className="module-stat-value">{value}</p>
-      </div>
-    </div>
-  );
 }
 
 function MiniStat({ label, value }: { label: string; value: string }) {
