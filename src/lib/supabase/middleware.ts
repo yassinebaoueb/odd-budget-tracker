@@ -74,10 +74,6 @@ export async function updateSession(request: NextRequest) {
   const isLoginOrRegisterPage = pathname.startsWith('/login') || pathname.startsWith('/register');
 
   if (user) {
-    if (isLoginOrRegisterPage) {
-      return supabaseResponse;
-    }
-
     const hasMunicipality = !!user.user_metadata?.municipality;
 
     if (!hasMunicipality && !isCompleteProfilePage && !isSignoutApi) {
