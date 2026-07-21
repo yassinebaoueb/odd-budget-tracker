@@ -67,5 +67,7 @@ export function useAuth() {
     loading,
     isAdmin: profile?.role === 'admin',
     isAnalyst: profile?.role === 'analyst' || profile?.role === 'admin',
+    isDecisionMaker: profile?.role === 'decision_maker',
+    isCitizen: profile?.role === 'reader',
   };
 }

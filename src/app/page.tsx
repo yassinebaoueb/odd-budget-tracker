@@ -94,19 +94,19 @@ export default function WelcomePage() {
   const [showContact, setShowContact] = useState(false);
 
   return (
-    <div className="h-screen w-full bg-white text-slate-900 overflow-hidden relative flex flex-col lg:flex-row">
+    <div className="min-h-screen w-full bg-white text-slate-900 relative flex flex-col lg:flex-row">
 
       {/* LEFT SIDE: White Content */}
       <motion.div
         initial={{ opacity: 0, x: -20 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.6, ease: "easeOut" }}
-        className="relative z-10 w-full lg:w-5/12 h-full overflow-hidden flex flex-col px-8 lg:px-16 xl:px-24 py-8 bg-white"
+        className="relative z-10 w-full lg:w-5/12 min-h-screen overflow-y-auto flex flex-col px-6 sm:px-8 lg:px-12 xl:px-16 py-5 lg:py-6 bg-white"
       >
-        <div className="flex-1 flex flex-col justify-center w-full max-w-lg mx-auto lg:mx-0">
+        <div className="flex-1 flex flex-col justify-center w-full max-w-lg mx-auto lg:mx-0 py-4">
 
           {/* 1. BIG, ATTRACTIVE LOGO */}
-          <div className="w-full flex justify-center mb-6 lg:mb-8">
+          <div className="w-full flex justify-center mb-4 lg:mb-5">
             <motion.div
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
@@ -119,7 +119,7 @@ export default function WelcomePage() {
               <img
                 src="/logo.png"
                 alt="BUDGET"
-                className="relative z-10 w-64 lg:w-96 h-auto object-contain drop-shadow-sm"
+                className="relative z-10 w-44 sm:w-56 lg:w-64 xl:w-72 h-auto object-contain drop-shadow-sm"
               />
             </motion.div>
           </div>
@@ -129,15 +129,15 @@ export default function WelcomePage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.4 }}
-            className="space-y-4 mb-8"
+            className="space-y-3 mb-5 lg:mb-6"
           >
-            <h2 className="text-4xl lg:text-5xl font-extrabold leading-tight text-slate-900">
+            <h2 className="text-3xl sm:text-4xl lg:text-[2.65rem] xl:text-5xl font-extrabold leading-tight text-slate-900">
               Visualisez l&apos;impact <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#005596] to-blue-500">
                 budgétaire des ODD
               </span>
             </h2>
-            <p className="text-slate-600 text-base lg:text-lg leading-relaxed">
+            <p className="text-slate-600 text-sm sm:text-base lg:text-[1.05rem] leading-relaxed">
               Analysez les budgets municipaux tunisiens pour mesurer l&apos;engagement envers les 17 Objectifs de Développement Durable.
             </p>
           </motion.div>
@@ -170,7 +170,7 @@ export default function WelcomePage() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.6, delay: 0.8 }}
-          className="text-xs text-slate-400 flex justify-center lg:justify-start gap-6 mt-auto pt-6 w-full max-w-lg mx-auto lg:mx-0"
+          className="text-xs text-slate-400 flex justify-center lg:justify-start gap-6 mt-auto pt-4 w-full max-w-lg mx-auto lg:mx-0"
         >
           <span>© 2026 BUDGET</span>
 
@@ -197,7 +197,7 @@ export default function WelcomePage() {
         initial={{ opacity: 0, x: 20 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.6, ease: "easeOut" }}
-        className="hidden lg:block relative w-7/12 h-full bg-slate-100 overflow-hidden"
+        className="hidden lg:block relative w-7/12 min-h-screen bg-slate-100 overflow-hidden"
       >
         <motion.video
           autoPlay

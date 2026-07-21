@@ -4,12 +4,13 @@ import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { MapPin, Globe, CheckCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { getRoleHomePath } from "@/lib/roles";
 
 export default function CompleteProfilePage() {
   const [formData, setFormData] = useState({
     governorate: "",
     municipality: "",
-    accountType: "admin",
+    accountType: "reader",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
@@ -76,11 +77,11 @@ export default function CompleteProfilePage() {
 
     try {
       const supabase = createClient();
-      const { error } = await supabase.auth.updateUser({
+      const { data, error } = await supabase.auth.updateUser({
         data: {
           governorate: formData.governorate,
           municipality: formData.municipality,
-          account_type: formData.accountType,
+          account_type: "reader",
         }
       });
 
@@ -90,7 +91,16 @@ export default function CompleteProfilePage() {
         return;
       }
 
-      window.location.href = "/overview";
+      if (data.user) {
+        await (supabase as any)
+          .from("user_profiles")
+          .update({
+            role: "reader",
+          })
+          .eq("user_id", data.user.id);
+      }
+
+      window.location.href = getRoleHomePath("reader");
     } catch {
       setUpdateError("Une erreur s'est produite.");
       setIsLoading(false);
@@ -159,22 +169,12 @@ export default function CompleteProfilePage() {
             </div>
 
             <div className="space-y-2 pt-2 border-t border-slate-100">
-              <p className="text-sm font-bold text-slate-700">Choisissez votre rôle</p>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <input type="radio" id="analyst" name="accountType" value="analyst" checked={formData.accountType === 'analyst'} onChange={handleChange} className="hidden peer" />
-                  <label htmlFor="analyst" className="flex flex-col p-3 border border-slate-200 rounded-xl cursor-pointer peer-checked:border-[#005596] peer-checked:bg-blue-50 transition-all bg-white text-center">
-                    <span className="font-semibold text-slate-800 text-sm">Analyste</span>
-                    <span className="text-[10px] text-slate-500">Gestion des données</span>
-                  </label>
-                </div>
-                <div>
-                  <input type="radio" id="admin" name="accountType" value="admin" checked={formData.accountType === 'admin'} onChange={handleChange} className="hidden peer" />
-                  <label htmlFor="admin" className="flex flex-col p-3 border border-slate-200 rounded-xl cursor-pointer peer-checked:border-[#005596] peer-checked:bg-blue-50 transition-all bg-white text-center">
-                    <span className="font-semibold text-slate-800 text-sm">Administrateur</span>
-                    <span className="text-[10px] text-slate-500">Accès complet</span>
-                  </label>
-                </div>
+              <p className="text-sm font-bold text-slate-700">Type de compte</p>
+              <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-center">
+                <span className="font-semibold text-slate-800 text-sm">Citoyen</span>
+                <p className="text-[11px] text-slate-600 mt-1">
+                  Les rôles Analyste, Décideur et Administrateur sont attribués par l'administrateur.
+                </p>
               </div>
             </div>
 

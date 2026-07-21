@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+echo "🔍 Running pre-commit checks..."
+
+# Run lint-staged (lint + format only changed files)
+npx lint-staged
+
+# Run TypeScript typecheck across the whole project
+echo "⚙️  Type checking..."
+npx tsc --noEmit
+
+echo "✅ Pre-commit checks passed."

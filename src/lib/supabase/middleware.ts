@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { canAccessPath, getRoleHomePath, normalizeRole } from '@/lib/roles';
 
 type CookieToSet = {
   name: string;
@@ -35,7 +36,7 @@ export async function updateSession(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet: CookieToSet[]) {
-          cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value));
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           supabaseResponse = NextResponse.next({
             request,
           });
@@ -70,6 +71,7 @@ export async function updateSession(request: NextRequest) {
 
   const isCompleteProfilePage = pathname === '/complete-profile';
   const isSignoutApi = pathname.startsWith('/auth/signout');
+  const isLoginOrRegisterPage = pathname.startsWith('/login') || pathname.startsWith('/register');
 
   if (user) {
     const hasMunicipality = !!user.user_metadata?.municipality;
@@ -81,10 +83,18 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
+    const { data: profile } = await supabase
+      .from('user_profiles')
+      .select('role')
+      .eq('user_id', user.id)
+      .maybeSingle();
+    const role = normalizeRole(profile?.role ?? user.user_metadata?.account_type);
+    const roleHomePath = getRoleHomePath(role);
+
     if (hasMunicipality && isCompleteProfilePage) {
       // User has already completed profile, don't let them on this page
       const url = request.nextUrl.clone();
-      url.pathname = '/overview';
+      url.pathname = roleHomePath;
       return NextResponse.redirect(url);
     }
 
@@ -94,7 +104,19 @@ export async function updateSession(request: NextRequest) {
       // user is logged in with complete profile but trying to access auth pages, redirect to dashboard
       // Note: We allow access to /reset-password so users can use the reset link!
       const url = request.nextUrl.clone();
-      url.pathname = '/overview';
+      url.pathname = roleHomePath;
+      return NextResponse.redirect(url);
+    }
+
+    if (hasMunicipality && pathname === '/overview' && role !== 'admin' && role !== 'analyst') {
+      const url = request.nextUrl.clone();
+      url.pathname = roleHomePath;
+      return NextResponse.redirect(url);
+    }
+
+    if (hasMunicipality && !canAccessPath(role, pathname)) {
+      const url = request.nextUrl.clone();
+      url.pathname = roleHomePath;
       return NextResponse.redirect(url);
     }
   }

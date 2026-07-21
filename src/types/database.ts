@@ -40,6 +40,9 @@ export type Database = {
           governorate_id: number;
           municipality_code: string | null;
           population: number | null;
+          years_available: string | null;
+          budget_total: number | null;
+          sdg_score: number | null;
           is_active: boolean;
           created_at: string;
           updated_at: string;
@@ -51,6 +54,9 @@ export type Database = {
           governorate_id: number;
           municipality_code?: string | null;
           population?: number | null;
+          years_available?: string | null;
+          budget_total?: number | null;
+          sdg_score?: number | null;
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -62,6 +68,9 @@ export type Database = {
           governorate_id?: number;
           municipality_code?: string | null;
           population?: number | null;
+          years_available?: string | null;
+          budget_total?: number | null;
+          sdg_score?: number | null;
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -72,7 +81,7 @@ export type Database = {
           id: string;
           user_id: string;
           full_name: string;
-          role: "admin" | "analyst" | "reader";
+          role: "admin" | "analyst" | "decision_maker" | "reader";
           avatar_url: string | null;
           is_active: boolean;
           created_at: string;
@@ -82,7 +91,7 @@ export type Database = {
           id?: string;
           user_id: string;
           full_name: string;
-          role?: "admin" | "analyst" | "reader";
+          role?: "admin" | "analyst" | "decision_maker" | "reader";
           avatar_url?: string | null;
           is_active?: boolean;
           created_at?: string;
@@ -92,7 +101,7 @@ export type Database = {
           id?: string;
           user_id?: string;
           full_name?: string;
-          role?: "admin" | "analyst" | "reader";
+          role?: "admin" | "analyst" | "decision_maker" | "reader";
           avatar_url?: string | null;
           is_active?: boolean;
           created_at?: string;
