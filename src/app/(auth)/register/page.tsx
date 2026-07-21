@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import {
-  Eye, EyeOff, ArrowRight, Mail, Lock, User, MapPin,
+  Eye, EyeOff, Mail, Lock, User, MapPin,
   Globe, Landmark, ShieldCheck, CheckCircle, KeyRound
 } from "lucide-react";
 import TermsModal from "@/components/TermsModal";
@@ -15,12 +15,11 @@ import { getRoleHomePath } from "@/lib/roles";
 export default function RegisterPage() {
   // --- STEP STATE ---
   const [currentStep, setCurrentStep] = useState(1);
-  const [submitting, setSubmitting] = useState(false);
   const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
 
   // --- VERIFICATION STATE ---
   const [verificationCode, setVerificationCode] = useState(["", "", "", "", "", ""]);
-  const [isCodeSent, setIsCodeSent] = useState(false);
+  const [, setIsCodeSent] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
@@ -43,7 +42,6 @@ export default function RegisterPage() {
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [signupError, setSignupError] = useState("");
 
   // --- PASSWORD STRENGTH ---
   const getPasswordStrength = (pw: string) => {
@@ -215,7 +213,7 @@ export default function RegisterPage() {
             phone: formData.phone,
             governorate: formData.governorate,
             municipality: formData.municipality,
-            account_type: formData.accountType,
+            account_type: "reader",
           },
         },
       });
@@ -290,7 +288,7 @@ export default function RegisterPage() {
           .from("user_profiles")
           .update({
             full_name: `${formData.firstName} ${formData.lastName}`.trim(),
-            role: formData.accountType as "admin" | "analyst" | "decision_maker" | "reader",
+            role: "reader",
           })
           .eq("user_id", user.id);
       }
@@ -307,7 +305,7 @@ export default function RegisterPage() {
   const rightSideContent = {
     1: { icon: <User className="w-12 h-12 text-white" />, title: "Identifiez-vous", description: "Commencez par créer votre profil personnel." },
     2: { icon: <Landmark className="w-12 h-12 text-white" />, title: "Votre Municipalité", description: "Connectez votre compte à votre gouvernorat et municipalité." },
-    3: { icon: <ShieldCheck className="w-12 h-12 text-white" />, title: "Accès & Sécurité", description: "Définissez votre rôle et vos préférences." },
+    3: { icon: <ShieldCheck className="w-12 h-12 text-white" />, title: "Accès & Sécurité", description: "Votre compte commence en lecteur public. Les rôles élevés sont attribués par un administrateur." },
     4: { icon: <KeyRound className="w-12 h-12 text-white" />, title: "Vérification", description: `Un code à 6 chiffres a été envoyé à ${formData.email || 'votre email'}.` },
     5: { icon: <CheckCircle className="w-12 h-12 text-white" />, title: "Analysez l'impact budgétaire des ODD", description: "Connectez votre municipalité à la plateforme." }
   };
@@ -430,12 +428,12 @@ export default function RegisterPage() {
               {currentStep === 3 && (
                 <motion.div key="step3" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} transition={{ duration: 0.3 }} className="space-y-4">
                   <div className="space-y-2">
-                    <p className="text-sm font-bold text-slate-700">Choisissez votre rôle</p>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div><input type="radio" id="reader" name="accountType" value="reader" checked={formData.accountType === 'reader'} onChange={handleChange} className="hidden peer" /><label htmlFor="reader" className="flex flex-col p-3 border border-slate-200 rounded-xl cursor-pointer peer-checked:border-[#005596] peer-checked:bg-blue-50 transition-all bg-white"><span className="font-semibold text-slate-800 text-sm">Citoyen</span><span className="text-[10px] text-slate-500">Consultation publique</span></label></div>
-                      <div><input type="radio" id="decision_maker" name="accountType" value="decision_maker" checked={formData.accountType === 'decision_maker'} onChange={handleChange} className="hidden peer" /><label htmlFor="decision_maker" className="flex flex-col p-3 border border-slate-200 rounded-xl cursor-pointer peer-checked:border-[#005596] peer-checked:bg-blue-50 transition-all bg-white"><span className="font-semibold text-slate-800 text-sm">Decideur</span><span className="text-[10px] text-slate-500">Decision locale</span></label></div>
-                      <div><input type="radio" id="analyst" name="accountType" value="analyst" checked={formData.accountType === 'analyst'} onChange={handleChange} className="hidden peer" /><label htmlFor="analyst" className="flex flex-col p-3 border border-slate-200 rounded-xl cursor-pointer peer-checked:border-[#005596] peer-checked:bg-blue-50 transition-all bg-white"><span className="font-semibold text-slate-800 text-sm">Analyste</span><span className="text-[10px] text-slate-500">Gestion des données</span></label></div>
-                      <div><input type="radio" id="admin" name="accountType" value="admin" checked={formData.accountType === 'admin'} onChange={handleChange} className="hidden peer" /><label htmlFor="admin" className="flex flex-col p-3 border border-slate-200 rounded-xl cursor-pointer peer-checked:border-[#005596] peer-checked:bg-blue-50 transition-all bg-white"><span className="font-semibold text-slate-800 text-sm">Administrateur</span><span className="text-[10px] text-slate-500">Accès complet</span></label></div>
+                    <p className="text-sm font-bold text-slate-700">Type de compte</p>
+                    <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
+                      <p className="font-semibold text-slate-800 text-sm">Citoyen</p>
+                      <p className="text-xs text-slate-600 mt-1">
+                        Pour protéger la plateforme, les accès Analyste et Administrateur sont attribués après validation par un administrateur.
+                      </p>
                     </div>
                   </div>
                   <div className="flex items-start pt-2 gap-3">
@@ -501,7 +499,7 @@ export default function RegisterPage() {
                   </div>
                   <h3 className="text-2xl font-bold text-slate-900 mb-1">C'est fait !</h3>
                   <p className="text-slate-500 text-sm mb-6">Bienvenue sur BUDGET !</p>
-                  <Link href={getRoleHomePath(formData.accountType)} className="inline-block w-full py-3 bg-[#005596] text-white text-sm font-medium rounded-xl hover:bg-[#00447a] transition-colors shadow-md shadow-[#005596]/20">
+                  <Link href={getRoleHomePath("reader")} className="inline-block w-full py-3 bg-[#005596] text-white text-sm font-medium rounded-xl hover:bg-[#00447a] transition-colors shadow-md shadow-[#005596]/20">
                     Accéder au Tableau de Bord
                   </Link>
                 </motion.div>

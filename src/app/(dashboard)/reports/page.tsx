@@ -1,113 +1,115 @@
 "use client";
 
 import DashboardShell from "@/components/layout/DashboardShell";
-import {
-  BarChart3,
-  Building2,
-  Download,
-  FileDown,
-  FileSpreadsheet,
-  Printer,
-  RefreshCcw,
-} from "lucide-react";
-import { useMemo, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import type { AppRole } from "@/lib/roles";
+import { BarChart3, Building2, Download, FileDown, Printer, RefreshCcw } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
 type ReportType = "Synthese communale" | "Comparaison communes";
-
-type ReportMunicipality = {
-  name: string;
-  governorate: string;
-  year: string;
-  budget: number;
+type Municipality = { id: string; name_fr: string; governorates?: { name_fr: string } | null };
+type ResultRow = {
+  municipality_id: string;
+  year: number;
+  net_amount: number;
+  total_budget: number;
   score: number;
-  topSdg: string;
-  weakSdg: string;
+  sdgs?: { number: number; title_fr: string } | null;
+  municipalities?: { name_fr: string; governorates?: { name_fr: string } | null } | null;
 };
 
-const reportMunicipalities: ReportMunicipality[] = [
-  {
-    name: "Municipalite de Tunis",
-    governorate: "Tunis",
-    year: "2025",
-    budget: 1600000,
-    score: 42,
-    topSdg: "ODD 11 - Villes durables",
-    weakSdg: "ODD 7 - Energie propre",
-  },
-  {
-    name: "Municipalite de Sousse",
-    governorate: "Sousse",
-    year: "2025",
-    budget: 940000,
-    score: 36,
-    topSdg: "ODD 6 - Eau et assainissement",
-    weakSdg: "ODD 13 - Climat",
-  },
-  {
-    name: "Municipalite de Sfax",
-    governorate: "Sfax",
-    year: "2025",
-    budget: 1110000,
-    score: 31,
-    topSdg: "ODD 11 - Villes durables",
-    weakSdg: "ODD 4 - Education",
-  },
-  {
-    name: "Municipalite de Bizerte",
-    governorate: "Bizerte",
-    year: "2024",
-    budget: 680000,
-    score: 26,
-    topSdg: "ODD 12 - Consommation responsable",
-    weakSdg: "ODD 7 - Energie propre",
-  },
-];
-
 const reportTypes: ReportType[] = ["Synthese communale", "Comparaison communes"];
-const years = ["2025", "2024", "2023", "2022"];
 const formatter = new Intl.NumberFormat("fr-FR");
 
 export default function ReportsPage() {
   const [reportType, setReportType] = useState<ReportType>("Synthese communale");
-  const [municipality, setMunicipality] = useState("Municipalite de Tunis");
-  const [year, setYear] = useState("2025");
+  const [municipalityId, setMunicipalityId] = useState("");
+  const [year, setYear] = useState("Toutes");
+  const [municipalities, setMunicipalities] = useState<Municipality[]>([]);
+  const [results, setResults] = useState<ResultRow[]>([]);
+  const [role, setRole] = useState<AppRole>("reader");
+  const [isLoading, setIsLoading] = useState(true);
+
+  const years = useMemo(() => {
+    return Array.from(new Set(results.map((item) => item.year))).sort((a, b) => b - a);
+  }, [results]);
 
   const reportRows = useMemo(() => {
-    if (reportType === "Comparaison communes") {
-      return reportMunicipalities.filter((item) => item.year === year);
-    }
+    return results.filter((item) => {
+      const matchesYear = year === "Toutes" || item.year === Number(year);
+      const matchesMunicipality =
+        reportType === "Comparaison communes" || !municipalityId || item.municipality_id === municipalityId;
+      return matchesYear && matchesMunicipality;
+    });
+  }, [municipalityId, reportType, results, year]);
 
-    return reportMunicipalities.filter(
-      (item) => item.name === municipality && item.year === year
-    );
-  }, [municipality, reportType, year]);
-
-  const totalBudget = reportRows.reduce((total, item) => total + item.budget, 0);
+  const totalBudget = Math.max(...reportRows.map((item) => Number(item.total_budget)), 0);
   const averageScore = reportRows.length
-    ? Math.round(reportRows.reduce((total, item) => total + item.score, 0) / reportRows.length)
+    ? Math.round(reportRows.reduce((total, item) => total + Number(item.score), 0) / reportRows.length)
     : 0;
+
+  const topSdg = [...reportRows].sort((a, b) => Number(b.net_amount) - Number(a.net_amount))[0];
+  const weakSdg = [...reportRows].sort((a, b) => Number(a.net_amount) - Number(b.net_amount))[0];
+
+  const loadData = async () => {
+    setIsLoading(true);
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    const [profileResponse, municipalitiesResponse, resultsResponse] = await Promise.all([
+      user
+        ? supabase.from("user_profiles").select("role").eq("user_id", user.id).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      supabase.from("municipalities").select("id, name_fr, governorates(name_fr)").order("name_fr"),
+      supabase
+        .from("sdg_results")
+        .select(
+          "municipality_id, year, net_amount, total_budget, score, sdgs(number, title_fr), municipalities(name_fr, governorates(name_fr))"
+        )
+        .order("year", { ascending: false }),
+    ]);
+
+    if (profileResponse.error) toast.error(profileResponse.error.message);
+    if (municipalitiesResponse.error) toast.error(municipalitiesResponse.error.message);
+    if (resultsResponse.error) toast.error(resultsResponse.error.message);
+
+    const nextMunicipalities = (municipalitiesResponse.data ?? []) as unknown as Municipality[];
+    const profileData = profileResponse.data as { role?: AppRole } | null;
+    setRole(profileData?.role ?? "reader");
+    setMunicipalities(nextMunicipalities);
+    setMunicipalityId(nextMunicipalities[0]?.id ?? "");
+    setResults((resultsResponse.data ?? []) as unknown as ResultRow[]);
+    setIsLoading(false);
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
 
   const exportCsv = () => {
     const header = [
       "Municipalite",
       "Gouvernorat",
       "Annee",
+      "ODD",
+      "Contribution nette",
       "Budget analyse",
-      "Score ODD",
-      "Top ODD",
-      "ODD faible",
+      "Score",
     ];
     const rows = reportRows.map((item) => [
-      item.name,
-      item.governorate,
-      item.year,
-      String(item.budget),
+      item.municipalities?.name_fr ?? "",
+      item.municipalities?.governorates?.name_fr ?? "",
+      String(item.year),
+      `ODD ${item.sdgs?.number ?? ""} - ${item.sdgs?.title_fr ?? ""}`,
+      String(item.net_amount),
+      String(item.total_budget),
       `${item.score}%`,
-      item.topSdg,
-      item.weakSdg,
     ]);
     const csv = [header, ...rows]
-      .map((row) => row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(","))
+      .map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","))
       .join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -119,22 +121,12 @@ export default function ReportsPage() {
     URL.revokeObjectURL(url);
   };
 
-  const printReport = () => {
-    window.print();
-  };
-
-  const resetFilters = () => {
-    setReportType("Synthese communale");
-    setMunicipality("Municipalite de Tunis");
-    setYear("2025");
-  };
-
   return (
     <DashboardShell
       active="reports"
       title="Export des rapports"
-      subtitle="Module 8 - PDF, Excel et fiches synthetiques"
-      role="analyst"
+      subtitle="PDF, CSV et fiches synthetiques alimentees par Supabase"
+      role={role}
     >
       <div className="module-stack">
         <section className="module-hero reports-no-print">
@@ -142,8 +134,7 @@ export default function ReportsPage() {
             <p className="module-stat-label">Generation de rapports</p>
             <h2 className="module-hero-title">Rapports communaux et comparatifs</h2>
             <p className="module-hero-text">
-              Preparez une fiche synthetique par commune ou un rapport comparatif entre
-              communes, puis exportez les donnees en CSV ou imprimez en PDF.
+              Les exports reprennent les resultats calcules dans sdg_results.
             </p>
           </div>
           <div className="module-hero-mark">
@@ -152,196 +143,151 @@ export default function ReportsPage() {
         </section>
 
         <div className="module-stats-grid reports-no-print">
-          <StatCard
-            title="Rapports generes"
-            value="12"
-            icon={<FileDown className="w-6 h-6" />}
-          />
-          <StatCard
-            title="Communes incluses"
-            value={reportRows.length.toString()}
-            icon={<Building2 className="w-6 h-6" />}
-          />
-          <StatCard
-            title="Score moyen"
-            value={`${averageScore}%`}
-            icon={<BarChart3 className="w-6 h-6" />}
-          />
+          <StatCard title="Lignes rapport" value={reportRows.length.toString()} icon={<FileDown className="w-6 h-6" />} />
+          <StatCard title="Communes" value={new Set(reportRows.map((row) => row.municipality_id)).size.toString()} icon={<Building2 className="w-6 h-6" />} />
+          <StatCard title="Score moyen" value={`${averageScore}%`} icon={<BarChart3 className="w-6 h-6" />} />
+          <StatCard title="Budget" value={`${formatter.format(totalBudget)} TND`} icon={<Download className="w-6 h-6" />} />
         </div>
 
-        <div className="reports-grid">
-          <section className="module-card module-form-card reports-no-print">
-            <div className="module-form-intro">
-              <div className="module-form-icon">
-                <FileDown className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="module-card-title">Parametres du rapport</h2>
-                <p className="module-card-subtitle">Choisir le type, la commune et l'annee.</p>
-              </div>
+        <section className="module-card module-form-card reports-no-print">
+          <div className="module-card-header">
+            <div>
+              <p className="module-stat-label">Filtres</p>
+              <h3>Configurer le rapport</h3>
             </div>
+            <button type="button" className="module-secondary-button" onClick={loadData}>
+              <RefreshCcw className="w-4 h-4" />
+              Actualiser
+            </button>
+          </div>
 
-            <div className="module-form">
-              <Field label="Type de rapport">
-                <select
-                  value={reportType}
-                  onChange={(event) => setReportType(event.target.value as ReportType)}
-                  className="module-control"
-                >
-                  {reportTypes.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+          <div className="module-form-grid">
+            <label className="module-field">
+              <span>Type</span>
+              <select value={reportType} onChange={(event) => setReportType(event.target.value as ReportType)} className="module-input">
+                {reportTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="module-field">
+              <span>Municipalite</span>
+              <select
+                value={municipalityId}
+                onChange={(event) => setMunicipalityId(event.target.value)}
+                disabled={reportType === "Comparaison communes"}
+                className="module-input"
+              >
+                {municipalities.map((municipality) => (
+                  <option key={municipality.id} value={municipality.id}>
+                    {municipality.name_fr}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="module-field">
+              <span>Annee</span>
+              <select value={year} onChange={(event) => setYear(event.target.value)} className="module-input">
+                <option value="Toutes">Toutes</option>
+                {years.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
 
-              <Field label="Municipalite">
-                <select
-                  value={municipality}
-                  onChange={(event) => setMunicipality(event.target.value)}
-                  className="module-control"
-                  disabled={reportType === "Comparaison communes"}
-                >
-                  {reportMunicipalities.map((item) => (
-                    <option key={item.name} value={item.name}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+          <div className="flex gap-3 flex-wrap">
+            <button type="button" className="module-primary-button" onClick={() => window.print()}>
+              <Printer className="w-4 h-4" />
+              Imprimer PDF
+            </button>
+            <button type="button" className="module-secondary-button" onClick={exportCsv}>
+              <Download className="w-4 h-4" />
+              Export CSV
+            </button>
+          </div>
+        </section>
 
-              <Field label="Annee">
-                <select
-                  value={year}
-                  onChange={(event) => setYear(event.target.value)}
-                  className="module-control"
-                >
-                  {years.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-
-              <button type="button" className="module-primary-button" onClick={printReport}>
-                <Printer className="w-4 h-4" />
-                Imprimer / PDF
-              </button>
-              <button type="button" className="module-secondary-button" onClick={exportCsv}>
-                <FileSpreadsheet className="w-4 h-4" />
-                Export CSV
-              </button>
-              <button type="button" className="module-secondary-button" onClick={resetFilters}>
-                <RefreshCcw className="w-4 h-4" />
-                Reinitialiser
-              </button>
+        <section className="module-card report-print-area">
+          <div className="module-card-header">
+            <div>
+              <p className="module-stat-label">{reportType}</p>
+              <h3>Resultats ODD</h3>
             </div>
-          </section>
+          </div>
 
-          <section className="module-card report-preview" id="report-preview">
-            <div className="report-document">
-              <div className="report-header">
-                <div>
-                  <p className="module-stat-label">ODD Budget Tracker</p>
-                  <h2>{reportType}</h2>
-                  <p>
-                    Exercice {year} - Rapport genere localement pour la phase de
-                    prototypage.
-                  </p>
-                </div>
-                <img src="/logo.png" alt="BUDGET" />
-              </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            <MiniCard label="ODD le plus finance" value={topSdg ? `ODD ${topSdg.sdgs?.number} - ${topSdg.sdgs?.title_fr}` : "-"} />
+            <MiniCard label="ODD le moins finance" value={weakSdg ? `ODD ${weakSdg.sdgs?.number} - ${weakSdg.sdgs?.title_fr}` : "-"} />
+          </div>
 
-              <div className="report-summary-grid">
-                <ReportSummary label="Budget analyse" value={`${formatter.format(totalBudget)} TND`} />
-                <ReportSummary label="Score moyen" value={`${averageScore}%`} />
-                <ReportSummary label="Communes" value={reportRows.length.toString()} />
-              </div>
-
-              <div className="module-table-wrap">
-                <table className="module-table">
-                  <thead>
-                    <tr>
-                      <th>Municipalite</th>
-                      <th>Gouvernorat</th>
-                      <th>Budget</th>
-                      <th>Score</th>
-                      <th>Top ODD</th>
-                      <th>ODD faible</th>
+          {isLoading ? (
+            <div className="module-empty-state">Chargement...</div>
+          ) : (
+            <div className="module-table-wrap">
+              <table className="module-table">
+                <thead>
+                  <tr>
+                    <th>Commune</th>
+                    <th>Annee</th>
+                    <th>ODD</th>
+                    <th>Contribution</th>
+                    <th>Budget</th>
+                    <th>Score</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {reportRows.map((item, index) => (
+                    <tr key={`${item.municipality_id}-${item.year}-${item.sdgs?.number}-${index}`}>
+                      <td>
+                        <p className="table-main-text">{item.municipalities?.name_fr}</p>
+                        <p className="table-sub-text">{item.municipalities?.governorates?.name_fr}</p>
+                      </td>
+                      <td>{item.year}</td>
+                      <td>ODD {item.sdgs?.number} - {item.sdgs?.title_fr}</td>
+                      <td>{formatter.format(Number(item.net_amount))} TND</td>
+                      <td>{formatter.format(Number(item.total_budget))} TND</td>
+                      <td><span className="score-chip">{Number(item.score).toFixed(1)}%</span></td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {reportRows.map((item) => (
-                      <tr key={`${item.name}-${item.year}`}>
-                        <td>
-                          <p className="table-main-text">{item.name}</p>
-                          <p className="table-muted-text">Exercice {item.year}</p>
-                        </td>
-                        <td>{item.governorate}</td>
-                        <td>{formatter.format(item.budget)} TND</td>
-                        <td>
-                          <span className="status-chip active">{item.score}%</span>
-                        </td>
-                        <td>{item.topSdg}</td>
-                        <td>{item.weakSdg}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="report-insight">
-                <Download className="w-5 h-5" />
-                <p>
-                  Ce rapport mesure l'orientation budgetaire envers les ODD. Il ne
-                  remplace pas une evaluation d'impact reel sur le terrain, mais il
-                  fournit une base de transparence et de comparaison entre communes.
-                </p>
-              </div>
+                  ))}
+                  {!reportRows.length && (
+                    <tr>
+                      <td colSpan={6}>
+                        <div className="module-empty-state">Aucun resultat disponible pour ce rapport.</div>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
-          </section>
-        </div>
+          )}
+        </section>
       </div>
     </DashboardShell>
   );
 }
 
-function StatCard({
-  title,
-  value,
-  icon,
-}: {
-  title: string;
-  value: string;
-  icon: React.ReactNode;
-}) {
+function StatCard({ title, value, icon }: { title: string; value: string; icon: React.ReactNode }) {
   return (
-    <div className="module-stat-card">
-      <div className="module-stat-icon">{icon}</div>
+    <article className="module-stat-card">
+      {icon}
       <div>
         <p className="module-stat-label">{title}</p>
-        <p className="module-stat-value dashboard-stat-value">{value}</p>
+        <strong>{value}</strong>
       </div>
-    </div>
+    </article>
   );
 }
 
-function ReportSummary({ label, value }: { label: string; value: string }) {
+function MiniCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="report-summary-card">
-      <p>{label}</p>
-      <strong>{value}</strong>
+    <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+      <p className="module-stat-label">{label}</p>
+      <strong className="text-slate-900">{value}</strong>
     </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block">
-      <span className="module-field-label">{label}</span>
-      {children}
-    </label>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import DashboardShell from "@/components/layout/DashboardShell";
+import { useAuth } from "@/hooks/useAuth";
 import { useBudgetImport } from "@/hooks/useBudgetImport";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 
 export default function ImportsPage() {
+  const { profile } = useAuth();
   const {
     file,
     setFile,
@@ -45,6 +47,7 @@ export default function ImportsPage() {
       active="imports"
       title="Importation des données"
       subtitle="Module 3 - Nettoyage et validation des fichiers budgétaires"
+      role={profile?.role === "admin" ? "admin" : "analyst"}
     >
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         

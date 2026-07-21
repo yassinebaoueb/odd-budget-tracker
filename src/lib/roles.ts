@@ -38,12 +38,20 @@ export function canAccessPath(role: AppRole, pathname: string) {
     return role === "admin";
   }
 
+  if (pathname.startsWith("/sdg-mapping")) {
+    return role === "admin" || role === "analyst";
+  }
+
+  if (pathname.startsWith("/imports") || pathname.startsWith("/results")) {
+    return role === "admin" || role === "analyst";
+  }
+
   if (pathname.startsWith("/analyste")) {
     return role === "admin" || role === "analyst";
   }
 
   if (pathname.startsWith("/overview") || pathname.startsWith("/reports")) {
-    return role === "admin" || role === "analyst";
+    return true;
   }
 
   if (pathname.startsWith("/decideur")) {

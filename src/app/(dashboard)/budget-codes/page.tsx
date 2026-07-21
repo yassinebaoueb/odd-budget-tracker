@@ -1,6 +1,7 @@
 "use client";
 
 import DashboardShell from "@/components/layout/DashboardShell";
+import { createClient } from "@/lib/supabase/client";
 import {
   Activity,
   ChevronLeft,
@@ -14,16 +15,16 @@ import {
   RotateCcw,
   Save,
   Search,
-  Tags,
   Trash2,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
 type BudgetCodeType = "Depense" | "Recette" | "Investissement";
 
 type BudgetCode = {
-  id: number;
+  id: string;
   code: string;
   title: string;
   description: string;
@@ -50,7 +51,7 @@ const emptyForm: BudgetCodeForm = {
 
 const initialBudgetCodes: BudgetCode[] = [
   {
-    id: 1,
+    id: "demo-1",
     code: "231",
     title: "Amenagement des espaces verts",
     description: "Depenses liees aux jardins, parcs urbains et espaces publics verts.",
@@ -59,7 +60,7 @@ const initialBudgetCodes: BudgetCode[] = [
     isActive: true,
   },
   {
-    id: 2,
+    id: "demo-2",
     code: "245",
     title: "Gestion des dechets",
     description: "Collecte, transport et traitement des dechets municipaux.",
@@ -68,7 +69,7 @@ const initialBudgetCodes: BudgetCode[] = [
     isActive: true,
   },
   {
-    id: 3,
+    id: "demo-3",
     code: "310",
     title: "Depenses energetiques",
     description: "Consommation energetique des equipements et batiments communaux.",
@@ -77,7 +78,7 @@ const initialBudgetCodes: BudgetCode[] = [
     isActive: false,
   },
   {
-    id: 4,
+    id: "demo-4",
     code: "220",
     title: "Entretien des etablissements educatifs",
     description: "Maintenance des ecoles, clubs et espaces educatifs municipaux.",
@@ -86,7 +87,7 @@ const initialBudgetCodes: BudgetCode[] = [
     isActive: true,
   },
   {
-    id: 5,
+    id: "demo-5",
     code: "120",
     title: "Taxes et recettes locales",
     description: "Recettes fiscales et revenus directs de la commune.",
@@ -108,16 +109,36 @@ export default function BudgetCodesPage() {
   const [statusFilter, setStatusFilter] = useState("Tous");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<BudgetCodeForm>(emptyForm);
   const [error, setError] = useState("");
+  const [dbStatus, setDbStatus] = useState("Chargement Supabase...");
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    const savedCodes = window.localStorage.getItem(storageKey);
+    const loadBudgetCodes = async () => {
+      const supabase = createClient();
+      const { data, error: loadError } = await (supabase as any)
+        .from("budget_codes")
+        .select("id, code, title_fr, description, category, line_type, is_active")
+        .order("code");
 
-    if (savedCodes) {
-      setBudgetCodes(JSON.parse(savedCodes) as BudgetCode[]);
-    }
+      if (loadError) {
+        const savedCodes = window.localStorage.getItem(storageKey);
+        if (savedCodes) {
+          setBudgetCodes(JSON.parse(savedCodes) as BudgetCode[]);
+        }
+        setDbStatus("Lecture Supabase indisponible, affichage local.");
+        return;
+      }
+
+      const syncedCodes = await syncLocalBudgetCodesToSupabase(data ?? []);
+      const mappedCodes = syncedCodes.map(mapBudgetCodeFromDb);
+      setBudgetCodes(mappedCodes.length ? mappedCodes : initialBudgetCodes);
+      setDbStatus("Codes synchronises avec Supabase.");
+    };
+
+    loadBudgetCodes();
   }, []);
 
   useEffect(() => {
@@ -194,7 +215,7 @@ export default function BudgetCodesPage() {
     return "";
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const validationError = validateForm();
@@ -211,21 +232,62 @@ export default function BudgetCodesPage() {
       category: formData.category.trim(),
     };
 
+    const supabase = createClient();
+    const payload = {
+      code: nextBudgetCode.code,
+      title_fr: nextBudgetCode.title,
+      description: nextBudgetCode.description,
+      category: nextBudgetCode.category,
+      line_type: mapUiTypeToDb(nextBudgetCode.type),
+      updated_at: new Date().toISOString(),
+    };
+
+    setIsSaving(true);
+
     if (editingId) {
+      const { data, error: updateError } = await (supabase as any)
+        .from("budget_codes")
+        .update(payload)
+        .eq("id", editingId)
+        .select("id, code, title_fr, description, category, line_type, is_active")
+        .single();
+
+      setIsSaving(false);
+      if (updateError) {
+        const message = formatBudgetCodeError(updateError);
+        setError(message);
+        toast.error(message);
+        return;
+      }
+
+      const saved = mapBudgetCodeFromDb(data);
       setBudgetCodes((current) =>
         current.map((budgetCode) =>
-          budgetCode.id === editingId ? { ...budgetCode, ...nextBudgetCode } : budgetCode
+          budgetCode.id === editingId ? saved : budgetCode
         )
       );
+      toast.success("Code budgetaire mis a jour dans Supabase.");
     } else {
+      const { data, error: insertError } = await (supabase as any)
+        .from("budget_codes")
+        .insert({ ...payload, is_active: true })
+        .select("id, code, title_fr, description, category, line_type, is_active")
+        .single();
+
+      setIsSaving(false);
+      if (insertError) {
+        const message = formatBudgetCodeError(insertError);
+        setError(message);
+        toast.error(message);
+        return;
+      }
+
+      const saved = mapBudgetCodeFromDb(data);
       setBudgetCodes((current) => [
-        {
-          id: Date.now(),
-          ...nextBudgetCode,
-          isActive: true,
-        },
+        saved,
         ...current,
       ]);
+      toast.success("Code budgetaire ajoute dans Supabase.");
     }
 
     resetForm();
@@ -243,19 +305,49 @@ export default function BudgetCodesPage() {
     });
   };
 
-  const toggleBudgetCodeStatus = (id: number) => {
+  const toggleBudgetCodeStatus = async (id: string) => {
+    const currentCode = budgetCodes.find((budgetCode) => budgetCode.id === id);
+    if (!currentCode) return;
+
+    const supabase = createClient();
+    const { error: updateError } = await (supabase as any)
+      .from("budget_codes")
+      .update({ is_active: !currentCode.isActive, updated_at: new Date().toISOString() })
+      .eq("id", id);
+
+    if (updateError) {
+      const message = formatBudgetCodeError(updateError);
+      setError(message);
+      toast.error(message);
+      return;
+    }
+
     setBudgetCodes((current) =>
       current.map((budgetCode) =>
         budgetCode.id === id ? { ...budgetCode, isActive: !budgetCode.isActive } : budgetCode
       )
     );
+    toast.success(currentCode.isActive ? "Code desactive." : "Code active.");
   };
 
-  const deleteBudgetCode = (id: number) => {
+  const deleteBudgetCode = async (id: string) => {
+    if (!window.confirm("Voulez-vous vraiment supprimer ce code budgetaire ?")) return;
+
+    const supabase = createClient();
+    const { error: deleteError } = await (supabase as any).from("budget_codes").delete().eq("id", id);
+
+    if (deleteError) {
+      const message = formatBudgetCodeError(deleteError);
+      setError(message);
+      toast.error(message);
+      return;
+    }
+
     setBudgetCodes((current) => current.filter((budgetCode) => budgetCode.id !== id));
     if (editingId === id) {
       resetForm();
     }
+    toast.success("Code budgetaire supprime.");
   };
 
   const resetDemoData = () => {
@@ -536,11 +628,12 @@ export default function BudgetCodesPage() {
                   {editingId ? "Modifier le code" : "Ajouter un code"}
                 </h2>
                 <p className="module-card-subtitle">
-                  {editingId ? "Mise a jour locale." : "Creation locale avant connexion Supabase."}
+                  {editingId ? "Mise a jour dans Supabase." : "Creation directe dans Supabase."}
                 </p>
               </div>
             </div>
 
+            <p className="table-sub-text">{dbStatus}</p>
             {error && <p className="module-error">{error}</p>}
 
             <form onSubmit={handleSubmit} className="module-form">
@@ -596,9 +689,9 @@ export default function BudgetCodesPage() {
                 />
               </Field>
 
-              <button type="submit" className="module-primary-button">
+              <button type="submit" className="module-primary-button" disabled={isSaving}>
                 {editingId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                {editingId ? "Enregistrer" : "Ajouter le code"}
+                {isSaving ? "Enregistrement..." : editingId ? "Enregistrer" : "Ajouter le code"}
               </button>
 
               {editingId && (
@@ -616,6 +709,72 @@ export default function BudgetCodesPage() {
 }
 
 const fieldClassName = "module-control";
+
+function mapUiTypeToDb(type: BudgetCodeType) {
+  if (type === "Recette") return "revenue";
+  if (type === "Investissement") return "investment";
+  return "expense";
+}
+
+function mapDbTypeToUi(type?: string | null): BudgetCodeType {
+  if (type === "revenue") return "Recette";
+  if (type === "investment") return "Investissement";
+  return "Depense";
+}
+
+function mapBudgetCodeFromDb(code: any): BudgetCode {
+  return {
+    id: code.id,
+    code: code.code ?? "",
+    title: code.title_fr ?? code.title_ar ?? code.code ?? "Sans titre",
+    description: code.description ?? "Non renseigne",
+    type: mapDbTypeToUi(code.line_type),
+    category: code.category ?? "Non classe",
+    isActive: Boolean(code.is_active),
+  };
+}
+
+function formatBudgetCodeError(error: { message?: string; code?: string }) {
+  if (error.code === "23505" || error.message?.toLowerCase().includes("duplicate")) {
+    return "Ce code budgetaire existe deja dans la base.";
+  }
+
+  return error.message ?? "Erreur Supabase pendant l'enregistrement du code.";
+}
+
+async function syncLocalBudgetCodesToSupabase(dbCodes: any[]) {
+  const savedCodes = window.localStorage.getItem(storageKey);
+  if (!savedCodes) return dbCodes;
+
+  const localCodes = JSON.parse(savedCodes) as BudgetCode[];
+  const dbCodeSet = new Set((dbCodes ?? []).map((code) => String(code.code).toLowerCase()));
+  const missingCodes = localCodes.filter((code) => !dbCodeSet.has(code.code.toLowerCase()));
+
+  if (!missingCodes.length) return dbCodes;
+
+  const supabase = createClient();
+  const payload = missingCodes.map((code) => ({
+    code: code.code,
+    title_fr: code.title,
+    description: code.description,
+    category: code.category,
+    line_type: mapUiTypeToDb(code.type),
+    is_active: code.isActive,
+  }));
+
+  const { data, error } = await (supabase as any)
+    .from("budget_codes")
+    .insert(payload)
+    .select("id, code, title_fr, title_ar, description, category, line_type, is_active");
+
+  if (error) {
+    toast.error(formatBudgetCodeError(error));
+    return dbCodes;
+  }
+
+  toast.success(`${missingCodes.length} code(s) local(aux) synchronise(s) avec Supabase.`);
+  return [...(data ?? []), ...dbCodes];
+}
 
 function TypeBadge({ type }: { type: BudgetCodeType }) {
   return <span className={`type-chip ${type.toLowerCase()}`}>{type}</span>;

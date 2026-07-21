@@ -8,6 +8,8 @@ import {
   FileSpreadsheet,
   LogOut,
   ShieldCheck,
+  LineChart,
+  Target,
   UsersRound,
 } from "lucide-react";
 import { roleLabels, type AppRole } from "@/lib/roles";
@@ -22,6 +24,8 @@ type DashboardShellProps = {
     | "municipalities"
     | "budget-codes"
     | "imports"
+    | "sdg-mapping"
+    | "results"
     | "reports";
   title: string;
   subtitle: string;
@@ -35,20 +39,29 @@ const navItemsByRole = {
     { href: "/admin", label: "Pilotage admin", key: "admin-home", icon: ShieldCheck },
     { href: "/municipalities", label: "Municipalites", key: "municipalities", icon: Building2 },
     { href: "/budget-codes", label: "Codes budgetaires", key: "budget-codes", icon: Code2 },
-    { href: "/admin/imports", label: "Donnees Excel", key: "imports", icon: FileSpreadsheet },
+    { href: "/imports", label: "Donnees Excel", key: "imports", icon: FileSpreadsheet },
+    { href: "/sdg-mapping", label: "Mapping ODD", key: "sdg-mapping", icon: Target },
+    { href: "/results", label: "Calculs", key: "results", icon: LineChart },
     { href: "/overview", label: "Dashboard global", key: "overview", icon: BarChart3 },
     { href: "/reports", label: "Rapports", key: "reports", icon: FileDown },
   ],
   analyst: [
     { href: "/analyste", label: "Espace analyste", key: "analyst-home", icon: BarChart3 },
+    { href: "/imports", label: "Donnees Excel", key: "imports", icon: FileSpreadsheet },
+    { href: "/sdg-mapping", label: "Mapping ODD", key: "sdg-mapping", icon: Target },
+    { href: "/results", label: "Calculs", key: "results", icon: LineChart },
     { href: "/overview", label: "Analyse ODD", key: "overview", icon: BarChart3 },
     { href: "/reports", label: "Rapports", key: "reports", icon: FileDown },
   ],
   decision_maker: [
     { href: "/decideur", label: "Decision locale", key: "decision-home", icon: UsersRound },
+    { href: "/overview", label: "Dashboard public", key: "overview", icon: BarChart3 },
+    { href: "/reports", label: "Rapports publics", key: "reports", icon: FileDown },
   ],
   reader: [
     { href: "/citoyen", label: "Espace citoyen", key: "citizen-home", icon: Eye },
+    { href: "/overview", label: "Dashboard public", key: "overview", icon: BarChart3 },
+    { href: "/reports", label: "Rapports publics", key: "reports", icon: FileDown },
   ],
 } as const;
 
@@ -66,8 +79,8 @@ export default function DashboardShell({
   return (
     <div className="min-h-screen bg-[#f6f9fc] text-slate-900 flex">
       <aside className="w-64 border-r border-slate-200 bg-white p-6 hidden md:flex flex-col shadow-sm relative z-10">
-        <div className="mb-10 flex justify-center lg:justify-start">
-          <img src="/logo.png" alt="BUDGET" className="h-10 w-auto object-contain" />
+        <div className="mb-10 flex justify-center border-b border-slate-100 pb-6">
+          <img src="/logo.png" alt="BUDGET" className="h-16 w-auto max-w-[190px] object-contain" />
         </div>
 
         <nav className="space-y-2 flex-1">

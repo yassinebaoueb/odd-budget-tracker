@@ -1,5 +1,4 @@
 import fs from 'fs';
-import path from 'path';
 import readline from 'readline';
 
 // Governorate Code to ID mapping (based on supabase/seed.sql order)

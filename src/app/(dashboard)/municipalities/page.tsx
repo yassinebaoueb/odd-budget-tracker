@@ -285,10 +285,6 @@ export default function MunicipalitiesPage() {
   );
   const paginationPages = Array.from({ length: Math.min(totalPages, 3) }, (_, index) => index + 1);
 
-  const totalPopulation = municipalities.reduce(
-    (total, municipality) => total + municipality.population,
-    0
-  );
   const activeCount = municipalities.filter((municipality) => municipality.isActive).length;
   const governorateCount = new Set(municipalities.map((municipality) => municipality.governorate))
     .size;

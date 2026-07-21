@@ -1,6 +1,6 @@
 import Link from "next/link";
 import DashboardShell from "@/components/layout/DashboardShell";
-import { Building2, Code2, FileSpreadsheet, LineChart, ShieldCheck } from "lucide-react";
+import { Building2, Code2, FileSpreadsheet, LineChart, Link2, ShieldCheck } from "lucide-react";
 
 const adminCards = [
   {
@@ -12,7 +12,7 @@ const adminCards = [
   {
     title: "Donnees Excel",
     text: "Importer les budgets, verifier les lignes extraites, corriger les anomalies et valider les imports.",
-    href: "/admin/imports",
+    href: "/imports",
     icon: FileSpreadsheet,
   },
   {
@@ -22,9 +22,15 @@ const adminCards = [
     icon: Code2,
   },
   {
-    title: "Resultats publies",
-    text: "Controler les scores calcules avant de les ouvrir aux analystes, decideurs et citoyens.",
-    href: "/overview",
+    title: "Mapping ODD",
+    text: "Associer les codes budgetaires aux ODD avec signe, coefficient et justification.",
+    href: "/sdg-mapping",
+    icon: Link2,
+  },
+  {
+    title: "Calculs et resultats",
+    text: "Lancer les calculs reels et controler les scores enregistres.",
+    href: "/results",
     icon: LineChart,
   },
 ];

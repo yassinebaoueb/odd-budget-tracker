@@ -1,6 +1,6 @@
 import Link from "next/link";
 import DashboardShell from "@/components/layout/DashboardShell";
-import { BarChart3, FileDown, SearchCheck, TableProperties } from "lucide-react";
+import { BarChart3, Calculator, FileDown, FileSpreadsheet, TableProperties } from "lucide-react";
 
 const analystCards = [
   {
@@ -10,10 +10,16 @@ const analystCards = [
     icon: BarChart3,
   },
   {
-    title: "Controle des resultats",
-    text: "Verifier les tendances, les montants positifs et negatifs, les scores et les incoherences.",
-    href: "/overview",
-    icon: SearchCheck,
+    title: "Import budgetaire",
+    text: "Importer un fichier Excel, verifier la preview et valider les lignes budgetaires.",
+    href: "/imports",
+    icon: FileSpreadsheet,
+  },
+  {
+    title: "Calculs ODD",
+    text: "Lancer une analyse et verifier les scores enregistres par commune et par annee.",
+    href: "/results",
+    icon: Calculator,
   },
   {
     title: "Exports analytiques",
@@ -24,7 +30,7 @@ const analystCards = [
   {
     title: "Lecture methodologique",
     text: "Consulter les regles de calcul, coefficients, signes et justifications de mapping.",
-    href: "/reports",
+    href: "/sdg-mapping",
     icon: TableProperties,
   },
 ];
