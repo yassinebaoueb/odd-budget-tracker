@@ -71,7 +71,6 @@ export async function updateSession(request: NextRequest) {
 
   const isCompleteProfilePage = pathname === '/complete-profile';
   const isSignoutApi = pathname.startsWith('/auth/signout');
-  const isLoginOrRegisterPage = pathname.startsWith('/login') || pathname.startsWith('/register');
 
   if (user) {
     const hasMunicipality = !!user.user_metadata?.municipality;

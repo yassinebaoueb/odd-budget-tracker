@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import CountUp from "react-countup";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { AnimatedCard } from "./AnimatedCard";
