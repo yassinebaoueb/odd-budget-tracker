@@ -592,7 +592,7 @@ export default function MunicipalitiesPage() {
     setSelectedDetailId(id);
     window.requestAnimationFrame(() => {
       document
-        .getElementById("municipality-detail")
+        .getElementById("municipality-profile-detail")
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   };
@@ -1027,7 +1027,7 @@ export default function MunicipalitiesPage() {
             </div>
           </AnimatedCard>
 
-          <AnimatedCard delay={0.6} id="municipality-detail" className="module-form-card">
+          <AnimatedCard delay={0.6} className="module-form-card">
             <div className="module-form-intro">
               <div className="module-form-icon">
                 {editingId ? <Pencil className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
@@ -1147,7 +1147,7 @@ export default function MunicipalitiesPage() {
           </AnimatedCard>
         </div>
 
-        <div className="municipality-detail-grid">
+        <div id="municipality-profile-detail" className="municipality-detail-grid">
           <AnimatedCard delay={0.6} className="module-form-card">
             <div className="module-card-header compact-card-header">
               <div>

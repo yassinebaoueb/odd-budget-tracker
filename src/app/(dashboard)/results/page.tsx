@@ -2,7 +2,7 @@
 
 import DashboardShell from "@/components/layout/DashboardShell";
 import { createClient } from "@/lib/supabase/client";
-import { BarChart3, Calculator, Loader2, Play, RefreshCcw } from "lucide-react";
+import { AlertTriangle, BarChart3, Calculator, CheckCircle2, History, Loader2, Play, RefreshCcw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -29,6 +29,30 @@ type ResultRow = {
 
 type Profile = { role: "admin" | "analyst" | "decision_maker" | "reader" };
 
+type QualityReport = {
+  totalLines: number;
+  mappedLines: number;
+  missingCodeLines: number;
+  missingAmountLines: number;
+  unmappedCodeCount: number;
+  coveredSdgCount: number;
+  score: number;
+};
+
+type CalculationLog = {
+  id: string;
+  year: number;
+  status: "started" | "completed" | "failed";
+  total_lines_processed: number;
+  total_lines_mapped: number;
+  total_budget_amount: number;
+  calculation_method: string;
+  error_message: string | null;
+  started_at: string;
+  completed_at: string | null;
+  user_profiles?: { full_name: string } | null;
+};
+
 const formatter = new Intl.NumberFormat("fr-FR");
 
 export default function ResultsPage() {
@@ -38,7 +62,10 @@ export default function ResultsPage() {
   const [year, setYear] = useState<number>(new Date().getFullYear());
   const [results, setResults] = useState<ResultRow[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [qualityReport, setQualityReport] = useState<QualityReport | null>(null);
+  const [calculationLogs, setCalculationLogs] = useState<CalculationLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingQuality, setIsLoadingQuality] = useState(false);
   const [isCalculating, setIsCalculating] = useState(false);
 
   const role = profile?.role === "admin" ? "admin" : "analyst";
@@ -110,12 +137,110 @@ export default function ResultsPage() {
     setResults((data ?? []) as unknown as ResultRow[]);
   };
 
+  const loadQualityReport = async (targetMunicipalityId = municipalityId, targetYear = year) => {
+    if (!targetMunicipalityId || !targetYear) {
+      setQualityReport(null);
+      return;
+    }
+
+    setIsLoadingQuality(true);
+    const supabase = createClient();
+    const { data: linesData, error: linesError } = await supabase
+      .from("budget_lines")
+      .select("id, budget_code_id, amount_planned, amount_realized")
+      .eq("municipality_id", targetMunicipalityId)
+      .eq("year", targetYear);
+
+    if (linesError) {
+      toast.error(linesError.message);
+      setIsLoadingQuality(false);
+      return;
+    }
+
+    const lines = (linesData ?? []) as Array<{
+      id: string;
+      budget_code_id: string | null;
+      amount_planned: number | null;
+      amount_realized: number | null;
+    }>;
+    const codeIds = Array.from(new Set(lines.map((line) => line.budget_code_id).filter(Boolean) as string[]));
+
+    let mappedCodeIds = new Set<string>();
+    let coveredSdgIds = new Set<number>();
+
+    if (codeIds.length) {
+      const { data: mappingData, error: mappingError } = await supabase
+        .from("budget_code_sdg_mapping")
+        .select("budget_code_id, sdg_id")
+        .in("budget_code_id", codeIds);
+
+      if (mappingError) {
+        toast.error(mappingError.message);
+      } else {
+        mappedCodeIds = new Set(((mappingData ?? []) as { budget_code_id: string }[]).map((item) => item.budget_code_id));
+        coveredSdgIds = new Set(((mappingData ?? []) as { sdg_id: number }[]).map((item) => item.sdg_id));
+      }
+    }
+
+    const missingCodeLines = lines.filter((line) => !line.budget_code_id).length;
+    const missingAmountLines = lines.filter(
+      (line) => line.amount_planned == null && line.amount_realized == null
+    ).length;
+    const mappedLines = lines.filter((line) => line.budget_code_id && mappedCodeIds.has(line.budget_code_id)).length;
+    const unmappedCodeCount = codeIds.filter((codeId) => !mappedCodeIds.has(codeId)).length;
+    const qualityBase = lines.length || 1;
+    const score = Math.max(
+      0,
+      Math.round(((mappedLines - missingAmountLines * 0.5) / qualityBase) * 100)
+    );
+
+    setQualityReport({
+      totalLines: lines.length,
+      mappedLines,
+      missingCodeLines,
+      missingAmountLines,
+      unmappedCodeCount,
+      coveredSdgCount: coveredSdgIds.size,
+      score,
+    });
+    setIsLoadingQuality(false);
+  };
+
+  const loadCalculationLogs = async (targetMunicipalityId = municipalityId, targetYear = year) => {
+    if (!targetMunicipalityId || !targetYear) {
+      setCalculationLogs([]);
+      return;
+    }
+
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("calculation_logs")
+      .select(
+        "id, year, status, total_lines_processed, total_lines_mapped, total_budget_amount, calculation_method, error_message, started_at, completed_at, user_profiles(full_name)"
+      )
+      .eq("municipality_id", targetMunicipalityId)
+      .eq("year", targetYear)
+      .order("started_at", { ascending: false })
+      .limit(8);
+
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+
+    setCalculationLogs((data ?? []) as unknown as CalculationLog[]);
+  };
+
   useEffect(() => {
     loadInitialData();
   }, []);
 
   useEffect(() => {
-    if (!isLoading) loadResults();
+    if (!isLoading) {
+      loadResults();
+      loadQualityReport();
+      loadCalculationLogs();
+    }
   }, [municipalityId, year, isLoading]);
 
   const runCalculation = async () => {
@@ -140,6 +265,8 @@ export default function ResultsPage() {
 
     toast.success("Calcul ODD termine.");
     await loadResults();
+    await loadQualityReport();
+    await loadCalculationLogs();
   };
 
   return (
@@ -169,6 +296,35 @@ export default function ResultsPage() {
           <StatCard title="Score moyen" value={`${totals.averageScore}%`} />
           <StatCard title="ODD couverts" value={results.length.toString()} />
         </div>
+
+        <section className="module-card">
+          <div className="module-card-header">
+            <div>
+              <p className="module-stat-label">Qualite des donnees</p>
+              <h3>Diagnostic avant calcul</h3>
+            </div>
+            {qualityReport && (
+              <span className={`quality-score ${qualityReport.score >= 70 ? "good" : qualityReport.score >= 40 ? "warn" : "bad"}`}>
+                {qualityReport.score}%
+              </span>
+            )}
+          </div>
+
+          {isLoadingQuality ? (
+            <div className="module-empty-state">Analyse de la qualite...</div>
+          ) : qualityReport ? (
+            <div className="quality-grid">
+              <QualityItem icon={<CheckCircle2 className="w-5 h-5" />} label="Lignes importees" value={qualityReport.totalLines} />
+              <QualityItem icon={<CheckCircle2 className="w-5 h-5" />} label="Lignes mappees" value={qualityReport.mappedLines} />
+              <QualityItem icon={<AlertTriangle className="w-5 h-5" />} label="Codes non mappes" value={qualityReport.unmappedCodeCount} tone="warn" />
+              <QualityItem icon={<AlertTriangle className="w-5 h-5" />} label="Sans code" value={qualityReport.missingCodeLines} tone="bad" />
+              <QualityItem icon={<AlertTriangle className="w-5 h-5" />} label="Sans montant" value={qualityReport.missingAmountLines} tone="bad" />
+              <QualityItem icon={<BarChart3 className="w-5 h-5" />} label="ODD couverts" value={qualityReport.coveredSdgCount} />
+            </div>
+          ) : (
+            <div className="module-empty-state">Selectionnez une municipalite et une annee.</div>
+          )}
+        </section>
 
         <section className="module-card module-form-card">
           <div className="module-card-header">
@@ -274,8 +430,76 @@ export default function ResultsPage() {
             </div>
           )}
         </section>
+
+        <section className="module-card">
+          <div className="module-card-header">
+            <div>
+              <p className="module-stat-label">Historique</p>
+              <h3>Derniers calculs lances</h3>
+            </div>
+            <History className="w-5 h-5 text-slate-400" />
+          </div>
+
+          <div className="module-table-wrap">
+            <table className="module-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Utilisateur</th>
+                  <th>Statut</th>
+                  <th>Lignes</th>
+                  <th>Mappees</th>
+                  <th>Budget</th>
+                  <th>Methode</th>
+                </tr>
+              </thead>
+              <tbody>
+                {calculationLogs.map((log) => (
+                  <tr key={log.id}>
+                    <td>{new Date(log.completed_at ?? log.started_at).toLocaleString("fr-FR")}</td>
+                    <td>{log.user_profiles?.full_name ?? "-"}</td>
+                    <td><span className={`status-chip ${log.status}`}>{log.status}</span></td>
+                    <td>{formatter.format(log.total_lines_processed)}</td>
+                    <td>{formatter.format(log.total_lines_mapped)}</td>
+                    <td>{formatter.format(Number(log.total_budget_amount))} TND</td>
+                    <td>{log.calculation_method}</td>
+                  </tr>
+                ))}
+                {!calculationLogs.length && (
+                  <tr>
+                    <td colSpan={7}>
+                      <div className="module-empty-state">Aucun calcul lance pour cette selection.</div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </DashboardShell>
+  );
+}
+
+function QualityItem({
+  icon,
+  label,
+  value,
+  tone = "good",
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: number;
+  tone?: "good" | "warn" | "bad";
+}) {
+  return (
+    <article className={`quality-item ${tone}`}>
+      <div className="quality-item-icon">{icon}</div>
+      <div>
+        <p>{label}</p>
+        <strong>{formatter.format(value)}</strong>
+      </div>
+    </article>
   );
 }
 

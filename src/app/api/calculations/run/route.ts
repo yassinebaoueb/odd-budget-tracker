@@ -112,6 +112,7 @@ export async function POST(request: NextRequest) {
       number,
       { positive: number; negative: number; mappedLines: Set<string> }
     >();
+    const uniqueMappedLineIds = new Set<string>();
 
     lines.forEach((line) => {
       if (!line.budget_code_id) return;
@@ -133,6 +134,7 @@ export async function POST(request: NextRequest) {
         }
 
         totals.mappedLines.add(line.id);
+        uniqueMappedLineIds.add(line.id);
         totalsBySdg.set(mapping.sdg_id, totals);
       });
     });
@@ -181,10 +183,7 @@ export async function POST(request: NextRequest) {
       year: body.year,
       status: "completed",
       total_lines_processed: lines.length,
-      total_lines_mapped: Array.from(totalsBySdg.values()).reduce(
-        (total, item) => total + item.mappedLines.size,
-        0
-      ),
+      total_lines_mapped: uniqueMappedLineIds.size,
       total_budget_amount: Number(totalBudget.toFixed(3)),
       calculation_method: method,
       triggered_by: profile.id,
@@ -196,6 +195,7 @@ export async function POST(request: NextRequest) {
       message: "Calculation completed",
       summary: {
         total_lines_processed: lines.length,
+        total_lines_mapped: uniqueMappedLineIds.size,
         total_sdgs: rows.length,
         total_budget: Number(totalBudget.toFixed(3)),
       },

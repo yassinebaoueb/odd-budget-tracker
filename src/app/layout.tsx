@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Toaster } from "sonner";
+import { I18nProvider } from "@/lib/i18n";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -22,8 +23,10 @@ export default function RootLayout({
         />
       </head>
       <body className="antialiased">
-        {children}
-        <Toaster position="top-center" richColors />
+        <I18nProvider>
+          {children}
+          <Toaster position="top-center" richColors />
+        </I18nProvider>
       </body>
     </html>
   );

@@ -1,3 +1,5 @@
+import LanguageToggle from "@/components/LanguageToggle";
+
 export default function AuthLayout({
   children,
 }: {
@@ -11,6 +13,9 @@ export default function AuthLayout({
       - Kept the beautiful floating blobs for mobile fallback and atmosphere.
     */
     <div className="w-full relative overflow-hidden flex flex-col items-center justify-center min-h-screen">
+      <div className="fixed right-5 top-5 z-50">
+        <LanguageToggle />
+      </div>
 
       {/* 1. PREMIUM LIGHT MODE BACKGROUND AMBIENT GRADIENTS */}
       <div className="absolute top-[-20%] left-[-10%] w-[60%] h-[60%] bg-blue-300/40 rounded-full blur-[120px] pointer-events-none" />

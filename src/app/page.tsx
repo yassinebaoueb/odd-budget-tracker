@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import LanguageToggle from "@/components/LanguageToggle";
+import { useI18n } from "@/lib/i18n";
 import {
   Database,
   Landmark,
@@ -12,6 +14,7 @@ import {
 
 // --- 1. PRIVACY POLICY MODAL ---
 function PrivacyModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const { t } = useI18n();
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm" onClick={onClose}>
@@ -23,21 +26,21 @@ function PrivacyModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
         className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col overflow-hidden border border-slate-200"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-          <h2 className="text-lg font-bold text-slate-900">Politique de Confidentialité</h2>
+          <h2 className="text-lg font-bold text-slate-900">{t("landing.privacyTitle")}</h2>
           <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-6 text-sm text-slate-600 space-y-4 leading-relaxed">
-          <p><strong className="text-slate-900">1. Collecte des données</strong><br />Nous collectons uniquement les informations nécessaires à la création de votre compte (nom, email, municipalité) pour l'analyse des budgets ODD.</p>
-          <p><strong className="text-slate-900">2. Utilisation</strong><br />Vos données sont utilisées exclusivement pour générer des tableaux de bord et des rapports d'engagement ODD. Elles ne sont jamais partagées avec des tiers.</p>
-          <p><strong className="text-slate-900">3. Sécurité</strong><br />Toutes les données sont stockées sur des serveurs sécurisés (Supabase) et cryptées lors du transfert.</p>
-          <p><strong className="text-slate-900">4. Vos droits</strong><br />Vous pouvez à tout moment demander la suppression de vos données en contactant l'administrateur de la plateforme.</p>
-          <p className="text-slate-400 text-xs mt-4">Dernière mise à jour : Juillet 2026</p>
+          <p><strong className="text-slate-900">{t("landing.privacy1Title")}</strong><br />{t("landing.privacy1Text")}</p>
+          <p><strong className="text-slate-900">{t("landing.privacy2Title")}</strong><br />{t("landing.privacy2Text")}</p>
+          <p><strong className="text-slate-900">{t("landing.privacy3Title")}</strong><br />{t("landing.privacy3Text")}</p>
+          <p><strong className="text-slate-900">{t("landing.privacy4Title")}</strong><br />{t("landing.privacy4Text")}</p>
+          <p className="text-slate-400 text-xs mt-4">{t("landing.lastUpdate")}</p>
         </div>
         <div className="px-6 py-4 border-t border-slate-100 flex justify-end bg-slate-50/50">
           <button onClick={onClose} className="px-6 py-2 bg-[#005596] text-white text-sm font-medium rounded-xl hover:bg-[#00447a] transition-colors shadow-sm shadow-[#005596]/20">
-            Fermer
+            {t("common.close")}
           </button>
         </div>
       </motion.div>
@@ -47,6 +50,7 @@ function PrivacyModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
 
 // --- 2. CONTACT MODAL ---
 function ContactModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const { t } = useI18n();
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm" onClick={onClose}>
@@ -58,29 +62,29 @@ function ContactModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
         className="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col overflow-hidden border border-slate-200"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-          <h2 className="text-lg font-bold text-slate-900">Contactez-nous</h2>
+          <h2 className="text-lg font-bold text-slate-900">{t("landing.contactTitle")}</h2>
           <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
         <div className="px-6 py-8 text-sm text-slate-600 space-y-6 leading-relaxed">
           <p className="text-slate-800">
-            Une question sur vos données, l'utilisation de la plateforme ou sur les rapports ODD ? Notre équipe vous répond dans les plus brefs délais.
+            {t("landing.contactText")}
           </p>
           <div className="bg-slate-50 rounded-xl p-4 space-y-3 border border-slate-100">
             <div>
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Support Technique</span>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{t("landing.support")}</span>
               <p className="font-medium text-slate-800">support@budget-odd.tn</p>
             </div>
             <div>
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Partenariats & Administratif</span>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{t("landing.partnership")}</span>
               <p className="font-medium text-slate-800">admin@budget-odd.tn</p>
             </div>
           </div>
         </div>
         <div className="px-6 py-4 border-t border-slate-100 flex justify-end bg-slate-50/50">
           <button onClick={onClose} className="px-6 py-2 bg-[#005596] text-white text-sm font-medium rounded-xl hover:bg-[#00447a] transition-colors shadow-sm shadow-[#005596]/20">
-            Fermer
+            {t("common.close")}
           </button>
         </div>
       </motion.div>
@@ -90,11 +94,15 @@ function ContactModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
 
 // --- MAIN PAGE COMPONENT ---
 export default function WelcomePage() {
+  const { t } = useI18n();
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [showContact, setShowContact] = useState(false);
 
   return (
     <div className="min-h-screen w-full bg-white text-slate-900 relative flex flex-col lg:flex-row">
+      <div className="fixed right-5 top-5 z-40">
+        <LanguageToggle />
+      </div>
 
       {/* LEFT SIDE: White Content */}
       <motion.div
@@ -132,13 +140,13 @@ export default function WelcomePage() {
             className="space-y-3 mb-5 lg:mb-6"
           >
             <h2 className="text-3xl sm:text-4xl lg:text-[2.65rem] xl:text-5xl font-extrabold leading-tight text-slate-900">
-              Visualisez l&apos;impact <br />
+              {t("landing.heroTitle")} <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#005596] to-blue-500">
-                budgétaire des ODD
+                {t("landing.heroHighlight")}
               </span>
             </h2>
             <p className="text-slate-600 text-sm sm:text-base lg:text-[1.05rem] leading-relaxed">
-              Analysez les budgets municipaux tunisiens pour mesurer l&apos;engagement envers les 17 Objectifs de Développement Durable.
+              {t("landing.heroText")}
             </p>
           </motion.div>
 
@@ -154,12 +162,12 @@ export default function WelcomePage() {
                 whileTap={{ scale: 0.98 }}
                 className="w-full bg-[#005596] hover:bg-[#00447a] text-white py-3 rounded-xl font-medium flex items-center justify-center gap-2 transition-all shadow-md shadow-[#005596]/20"
               >
-                Commencer l&apos;inscription
+                {t("common.startRegistration")}
                 <ArrowRight className="w-4 h-4" />
               </motion.button>
             </Link>
             <p className="text-xs text-center text-slate-400 mt-3">
-              Déjà un compte ? <Link href="/login" className="text-[#005596] font-medium underline">Se connecter</Link>
+              {t("common.alreadyAccount")} <Link href="/login" className="text-[#005596] font-medium underline">{t("common.signIn")}</Link>
             </p>
           </motion.div>
 
@@ -179,7 +187,7 @@ export default function WelcomePage() {
             onClick={() => setShowPrivacy(true)}
             className="cursor-pointer hover:text-slate-900 transition-colors focus:outline-none"
           >
-            Politique
+            {t("common.privacy")}
           </button>
 
           {/* Contact Link Trigger */}
@@ -187,7 +195,7 @@ export default function WelcomePage() {
             onClick={() => setShowContact(true)}
             className="cursor-pointer hover:text-slate-900 transition-colors focus:outline-none"
           >
-            Contact
+            {t("common.contact")}
           </button>
         </motion.div>
       </motion.div>
@@ -226,7 +234,7 @@ export default function WelcomePage() {
           </div>
           <div className="w-px h-6 bg-slate-200" />
           <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
-            <Landmark className="w-4 h-4 text-amber-600" /> 350 Municipalités
+            <Landmark className="w-4 h-4 text-amber-600" /> {t("landing.municipalitiesCount")}
           </div>
         </motion.div>
       </motion.div>

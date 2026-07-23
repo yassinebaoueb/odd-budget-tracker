@@ -58,7 +58,13 @@ export async function updateSession(request: NextRequest) {
 
   // If the user is not signed in and the current path is not /login, /register, or the root landing page (/),
   // redirect the user to /login
-  const isAuthPage = pathname.startsWith('/login') || pathname.startsWith('/register') || pathname.startsWith('/forgot-password') || pathname.startsWith('/reset-password') || pathname.startsWith('/auth/callback');
+  const isAuthPage =
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/register') ||
+    pathname.startsWith('/forgot-password') ||
+    pathname.startsWith('/reset-password') ||
+    pathname.startsWith('/auth/callback') ||
+    pathname.startsWith('/api/auth/check-email');
   const isPublicPage = pathname === '/';
   
   if (!user && !isAuthPage && !isPublicPage) {

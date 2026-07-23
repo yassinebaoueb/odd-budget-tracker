@@ -11,8 +11,10 @@ import TermsModal from "@/components/TermsModal";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { getRoleHomePath } from "@/lib/roles";
+import { useI18n } from "@/lib/i18n";
 
 export default function RegisterPage() {
+  const { t, dir } = useI18n();
   // --- STEP STATE ---
   const [currentStep, setCurrentStep] = useState(1);
   const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
@@ -20,6 +22,8 @@ export default function RegisterPage() {
   // --- VERIFICATION STATE ---
   const [verificationCode, setVerificationCode] = useState(["", "", "", "", "", ""]);
   const [, setIsCodeSent] = useState(false);
+  const [isCheckingEmail, setIsCheckingEmail] = useState(false);
+  const [isSendingCode, setIsSendingCode] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
@@ -154,11 +158,49 @@ export default function RegisterPage() {
     return Object.keys(newErrors).length === 0;
   };
 
-  const nextStep = () => {
+  const checkEmailAvailability = async () => {
+    const email = formData.email.trim().toLowerCase();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return true;
+
+    setIsCheckingEmail(true);
+    try {
+      const response = await fetch("/api/auth/check-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+
+      if (!response.ok) {
+        toast.error("Verification email indisponible. Reessayez dans quelques instants.");
+        return false;
+      }
+
+      const result = (await response.json()) as { exists?: boolean };
+      if (result.exists) {
+        showExistingEmailError();
+        return false;
+      }
+
+      return true;
+    } catch {
+      toast.error("Verification email indisponible. Reessayez dans quelques instants.");
+      return false;
+    } finally {
+      setIsCheckingEmail(false);
+    }
+  };
+
+  const nextStep = async () => {
     if (validateStep(currentStep)) {
+      if (currentStep === 1) {
+        const emailAvailable = await checkEmailAvailability();
+        if (!emailAvailable) return;
+      }
+
       // If moving from Step 3 to Step 4 (Verification), trigger the email send
       if (currentStep === 3) {
-        sendVerificationCode();
+        const sent = await sendVerificationCode();
+        if (!sent) return;
       }
       setCurrentStep((prev) => prev + 1);
     }
@@ -197,8 +239,29 @@ export default function RegisterPage() {
     return "Supabase n'arrive pas a envoyer l'email de confirmation. Verifiez SMTP/Mailtrap dans Supabase.";
   };
 
+  const isExistingEmailError = (error: unknown) => {
+    if (!error || typeof error !== "object") return false;
+    const authError = error as { message?: string; msg?: string; error_code?: string };
+    const message = `${authError.message ?? ""} ${authError.msg ?? ""} ${authError.error_code ?? ""}`.toLowerCase();
+    return (
+      message.includes("already registered") ||
+      message.includes("already exists") ||
+      message.includes("user already") ||
+      message.includes("email address")
+    );
+  };
+
+  const showExistingEmailError = () => {
+    const message = "Un compte existe deja avec cette adresse email. Veuillez vous connecter.";
+    setErrors((prev) => ({ ...prev, email: message }));
+    toast.error(message);
+    setCurrentStep(1);
+  };
+
   // 1. LOGIC: Register the user with Supabase (sends OTP email automatically)
   const sendVerificationCode = async () => {
+    if (isSendingCode) return false;
+    setIsSendingCode(true);
     setIsCodeSent(false);
 
     try {
@@ -219,36 +282,56 @@ export default function RegisterPage() {
       });
 
       if (error) {
+        if (isExistingEmailError(error)) {
+          showExistingEmailError();
+          return false;
+        }
+
         toast.error(getAuthErrorMessage(error));
         // Go back to step 3 so user can see the error
         setCurrentStep(3);
-        return;
+        return false;
       }
 
       // Supabase security feature: if user exists, it returns a fake user with empty identities
       if (data?.user?.identities?.length === 0) {
-        // User already exists in DB. They might be unconfirmed. Let's try to resend the code.
-        const { error: resendError } = await supabase.auth.resend({
-          type: 'signup',
-          email: formData.email,
-        });
-        
-        if (resendError) {
-          toast.error("Un compte avec cette adresse email existe déjà. Veuillez vous connecter.");
-          setCurrentStep(3);
-          return;
-        } else {
-          toast.success("Un nouveau code a été envoyé à votre email !");
-          setIsCodeSent(true);
-          return; // Let the nextStep() function naturally move them to Step 4
-        }
+        showExistingEmailError();
+        return false;
       }
 
       toast.success("Code de vérification envoyé à votre email !");
       setIsCodeSent(true);
+      return true;
     } catch (err) {
       toast.error(getAuthErrorMessage(err));
       setCurrentStep(3);
+      return false;
+    } finally {
+      setIsSendingCode(false);
+    }
+  };
+
+  const resendVerificationCode = async () => {
+    if (isSendingCode) return;
+    setIsSendingCode(true);
+
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: formData.email,
+      });
+
+      if (error) {
+        toast.error(getAuthErrorMessage(error));
+        return;
+      }
+
+      toast.success("Un nouveau code a ete envoye a votre email !");
+    } catch (err) {
+      toast.error(getAuthErrorMessage(err));
+    } finally {
+      setIsSendingCode(false);
     }
   };
 
@@ -327,8 +410,8 @@ export default function RegisterPage() {
           </motion.div>
 
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.3 }} className="mb-8">
-            <h1 className="text-3xl font-bold text-slate-900">Inscrivez-vous</h1>
-            <p className="text-slate-500 mt-2">Rejoignez la plateforme d'analyse ODD en quelques étapes.</p>
+            <h1 className="text-3xl font-bold text-slate-900">{t("auth.register.title")}</h1>
+            <p className="text-slate-500 mt-2">{t("auth.register.subtitle")}</p>
           </motion.div>
 
           {/* STEPS (4 steps now) */}
@@ -338,7 +421,12 @@ export default function RegisterPage() {
             <div className="absolute top-[18px] left-[50%] right-[16%] h-0.5 bg-slate-200" />
             <div className="absolute top-[18px] left-[50%] right-[16%] h-0.5 bg-[#005596]" style={{ width: currentStep >= 3 ? '34%' : '0%' }} />
 
-            {['Personnel', 'Municipalité', 'Préférences', 'Vérification'].map((title, index) => {
+            {[
+              t("auth.register.step.personal"),
+              t("auth.register.step.municipality"),
+              t("auth.register.step.preferences"),
+              t("auth.register.step.verification"),
+            ].map((title, index) => {
               const stepNum = index + 1;
               const isActive = stepNum === currentStep;
               const isCompleted = stepNum < currentStep;
@@ -354,27 +442,28 @@ export default function RegisterPage() {
           </motion.div>
 
           {/* MULTI-STEP FORM */}
-          <form onSubmit={(e) => e.preventDefault()} className="w-full space-y-4 text-left">
+          <form onSubmit={(e) => e.preventDefault()} className="w-full space-y-4 text-left" dir={dir}>
             <AnimatePresence mode="wait">
               {/* STEP 1 */}
               {currentStep === 1 && (
                 <motion.div key="step1" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} transition={{ duration: 0.3 }} className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="text-xs font-bold text-slate-500 mb-1.5 block">Prénom</label>
+                      <label className="text-xs font-bold text-slate-500 mb-1.5 block">{t("auth.firstName")}</label>
                       <div className="relative"><User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><input type="text" name="firstName" value={formData.firstName} onChange={handleChange} className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-[#005596] transition-all placeholder:text-slate-400" placeholder="John" /></div>
                       {errors.firstName && <p className="mt-1 text-xs text-red-500">{errors.firstName}</p>}
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-500 mb-1.5 block">Nom</label>
+                      <label className="text-xs font-bold text-slate-500 mb-1.5 block">{t("auth.lastName")}</label>
                       <div className="relative"><User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><input type="text" name="lastName" value={formData.lastName} onChange={handleChange} className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-[#005596] transition-all placeholder:text-slate-400" placeholder="Doe" /></div>
                       {errors.lastName && <p className="mt-1 text-xs text-red-500">{errors.lastName}</p>}
                     </div>
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-500 mb-1.5 block">Adresse Email</label>
-                    <div className="relative"><Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><input type="email" name="email" value={formData.email} onChange={handleChange} className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-[#005596] transition-all placeholder:text-slate-400" placeholder="vous@exemple.com" /></div>
+                    <label className="text-xs font-bold text-slate-500 mb-1.5 block">{t("auth.email")}</label>
+                    <div className="relative"><Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><input type="email" name="email" value={formData.email} onChange={handleChange} onBlur={checkEmailAvailability} className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-[#005596] transition-all placeholder:text-slate-400" placeholder="vous@exemple.com" /></div>
                     {errors.email && <p className="mt-1 text-xs text-red-500">{errors.email}</p>}
+                    {isCheckingEmail && <p className="mt-1 text-xs text-slate-400">Verification de l'email...</p>}
                   </div>
                 </motion.div>
               )}
@@ -383,18 +472,18 @@ export default function RegisterPage() {
               {currentStep === 2 && (
                 <motion.div key="step2" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} transition={{ duration: 0.3 }} className="space-y-4">
                   <div>
-                    <label className="text-xs font-bold text-slate-500 mb-1.5 block">Gouvernorat</label>
+                    <label className="text-xs font-bold text-slate-500 mb-1.5 block">{t("auth.governorate")}</label>
                     <div className="relative"><Globe className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><select name="governorate" value={formData.governorate} onChange={handleChange} className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-[#005596] transition-all cursor-pointer appearance-none"><option value="">Sélectionnez un gouvernorat</option>{tunisianGovernorates.map(g => <option key={g} value={g}>{g}</option>)}</select></div>
                     {errors.governorate && <p className="mt-1 text-xs text-red-500">{errors.governorate}</p>}
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-500 mb-1.5 block">Municipalité</label>
+                    <label className="text-xs font-bold text-slate-500 mb-1.5 block">{t("auth.municipality")}</label>
                     <div className="relative"><MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><select name="municipality" value={formData.municipality} onChange={handleChange} className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-[#005596] transition-all cursor-pointer appearance-none"><option value="">{formData.governorate ? `Sélectionnez une municipalité dans ${formData.governorate}` : "Sélectionnez d'abord un gouvernorat"}</option>{formData.governorate && tunisianMunicipalities[formData.governorate]?.map(m => <option key={m} value={m}>{m}</option>)}</select></div>
                     {errors.municipality && <p className="mt-1 text-xs text-red-500">{errors.municipality}</p>}
                   </div>
                   <div className="grid grid-cols-2 gap-4 pt-2 border-t border-slate-100">
                     <div>
-                      <label className="text-xs font-bold text-slate-500 mb-1.5 block">Mot de passe</label>
+                      <label className="text-xs font-bold text-slate-500 mb-1.5 block">{t("auth.password")}</label>
                       <div className="relative"><Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><input type={showPassword ? "text" : "password"} name="password" value={formData.password} onChange={handleChange} className="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-[#005596] transition-all" placeholder="••••••••" /><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button></div>
                       {formData.password && (
                         <div className="mt-2 space-y-1.5">
@@ -416,7 +505,7 @@ export default function RegisterPage() {
                       {errors.password && <p className="mt-1 text-xs text-red-500">{errors.password}</p>}
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-500 mb-1.5 block">Confirmer mot de passe</label>
+                      <label className="text-xs font-bold text-slate-500 mb-1.5 block">{t("auth.confirmPassword")}</label>
                       <div className="relative"><Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><input type={showConfirmPassword ? "text" : "password"} name="confirmPassword" value={formData.confirmPassword} onChange={handleChange} className="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-[#005596] transition-all" placeholder="••••••••" /><button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">{showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button></div>
                       {errors.confirmPassword && <p className="mt-1 text-xs text-red-500">{errors.confirmPassword}</p>}
                     </div>
@@ -482,8 +571,9 @@ export default function RegisterPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={sendVerificationCode}
-                      className="text-xs text-slate-500 hover:text-[#005596] hover:underline"
+                      onClick={resendVerificationCode}
+                      disabled={isSendingCode}
+                      className="text-xs text-slate-500 hover:text-[#005596] hover:underline disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       Je n'ai pas reçu le code, le renvoyer
                     </button>
@@ -511,18 +601,18 @@ export default function RegisterPage() {
               <div className={`flex ${currentStep === 1 ? 'justify-end' : 'justify-between'} pt-4`}>
                 {currentStep > 1 && (
                   <button type="button" onClick={prevStep} className="px-6 py-3 border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 transition-colors font-medium text-sm">
-                    Retour
+                    {t("auth.back")}
                   </button>
                 )}
-                <button type="button" onClick={nextStep} className="px-8 py-3 bg-[#005596] text-white text-sm font-medium rounded-xl hover:bg-[#00447a] transition-colors shadow-md shadow-[#005596]/20 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed min-w-[140px]">
-                  {currentStep === 3 ? "Envoyer le code" : "Continuer"}
+                <button type="button" onClick={nextStep} disabled={isSendingCode || isCheckingEmail} className="px-8 py-3 bg-[#005596] text-white text-sm font-medium rounded-xl hover:bg-[#00447a] transition-colors shadow-md shadow-[#005596]/20 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed min-w-[140px]">
+                  {isCheckingEmail ? "Verification..." : currentStep === 3 ? t("auth.sendCode") : t("auth.continue")}
                 </button>
               </div>
             )}
           </form>
 
           <p className="text-xs text-center text-slate-500 mt-6">
-            Déjà un compte ? <Link href="/login" className="text-[#005596] font-semibold hover:underline">Connectez-vous</Link>
+            {t("auth.register.hasAccount")} <Link href="/login" className="text-[#005596] font-semibold hover:underline">{t("auth.register.connect")}</Link>
           </p>
         </div>
       </motion.div>
