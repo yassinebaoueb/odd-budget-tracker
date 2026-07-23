@@ -86,7 +86,8 @@ export async function POST(request: NextRequest) {
     const { data: mappingsData, error: mappingsError } = await adminClient
       .from("budget_code_sdg_mapping")
       .select("budget_code_id, sdg_id, sign, weight")
-      .in("budget_code_id", codeIds);
+      .in("budget_code_id", codeIds)
+      .eq("status", "validated");
 
     if (mappingsError) {
       return NextResponse.json(

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import LanguageToggle from "@/components/LanguageToggle";
+import { NotificationBell } from "@/components/ui/NotificationBell";
 import {
   BarChart3,
   Building2,
@@ -22,6 +23,7 @@ import {
   ChevronRight,
   Search,
   Moon,
+  Network,
   Sun,
 } from "lucide-react";
 import { roleLabels, type AppRole } from "@/lib/roles";
@@ -31,6 +33,7 @@ import { motion, AnimatePresence } from "framer-motion";
 type DashboardShellProps = {
   active:
     | "admin-home"
+    | "admin-users"
     | "analyst-home"
     | "decision-home"
     | "citizen-home"
@@ -40,7 +43,8 @@ type DashboardShellProps = {
     | "imports"
     | "sdg-mapping"
     | "results"
-    | "reports";
+    | "reports"
+    | "cartographie";
   title: string;
   subtitle: string;
   badge?: string;
@@ -68,11 +72,13 @@ const categoryTranslationKeys: Record<CategoryId, string> = {
 const navItemsByRole = {
   admin: [
     { href: "/admin", label: "Pilotage admin", key: "admin-home", icon: ShieldCheck, category: "home" as CategoryId },
+    { href: "/admin/users", label: "Utilisateurs", key: "admin-users", icon: UsersRound, category: "home" as CategoryId },
     { href: "/municipalities", label: "Municipalités", key: "municipalities", icon: Building2, category: "data" as CategoryId },
     { href: "/imports", label: "Imports Excel", key: "imports", icon: FileSpreadsheet, category: "data" as CategoryId },
     { href: "/budget-codes", label: "Codes budgétaires", key: "budget-codes", icon: Code2, category: "data" as CategoryId },
     { href: "/sdg-mapping", label: "Mapping ODD", key: "sdg-mapping", icon: Target, category: "engine" as CategoryId },
     { href: "/results", label: "Calculs", key: "results", icon: LineChart, category: "engine" as CategoryId },
+    { href: "/cartographie", label: "Cartographie", key: "cartographie", icon: Network, category: "analytics" as CategoryId },
     { href: "/overview", label: "Dashboard global", key: "overview", icon: BarChart3, category: "analytics" as CategoryId },
     { href: "/reports", label: "Rapports", key: "reports", icon: FileDown, category: "analytics" as CategoryId },
   ],
@@ -81,16 +87,19 @@ const navItemsByRole = {
     { href: "/imports", label: "Imports Excel", key: "imports", icon: FileSpreadsheet, category: "data" as CategoryId },
     { href: "/sdg-mapping", label: "Mapping ODD", key: "sdg-mapping", icon: Target, category: "engine" as CategoryId },
     { href: "/results", label: "Calculs", key: "results", icon: LineChart, category: "engine" as CategoryId },
+    { href: "/cartographie", label: "Cartographie", key: "cartographie", icon: Network, category: "analytics" as CategoryId },
     { href: "/overview", label: "Analyse ODD", key: "overview", icon: BarChart3, category: "analytics" as CategoryId },
     { href: "/reports", label: "Rapports", key: "reports", icon: FileDown, category: "analytics" as CategoryId },
   ],
   decision_maker: [
     { href: "/decideur", label: "Décision locale", key: "decision-home", icon: UsersRound, category: "home" as CategoryId },
+    { href: "/cartographie", label: "Cartographie", key: "cartographie", icon: Network, category: "analytics" as CategoryId },
     { href: "/overview", label: "Dashboard public", key: "overview", icon: BarChart3, category: "analytics" as CategoryId },
     { href: "/reports", label: "Rapports publics", key: "reports", icon: FileDown, category: "analytics" as CategoryId },
   ],
   reader: [
     { href: "/citoyen", label: "Espace citoyen", key: "citizen-home", icon: Eye, category: "home" as CategoryId },
+    { href: "/cartographie", label: "Cartographie", key: "cartographie", icon: Network, category: "analytics" as CategoryId },
     { href: "/overview", label: "Dashboard public", key: "overview", icon: BarChart3, category: "analytics" as CategoryId },
     { href: "/reports", label: "Rapports publics", key: "reports", icon: FileDown, category: "analytics" as CategoryId },
   ],
@@ -334,6 +343,7 @@ export default function DashboardShell({
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             <LanguageToggle compact />
+            {(role === "admin" || role === "analyst") && <NotificationBell role={role} />}
             <div className="px-3 py-1.5 bg-blue-50 text-[#005596] rounded-full text-xs font-semibold border border-blue-100 flex items-center gap-2 shadow-sm">
               <div className="w-1.5 h-1.5 rounded-full bg-[#005596]" />
               {resolvedBadge}

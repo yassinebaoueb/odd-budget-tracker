@@ -1,5 +1,8 @@
 "use client";
 
+import { ExcelExportButton } from "@/components/mapping/ExcelExportButton";
+import { ExcelImportButton } from "@/components/mapping/ExcelImportButton";
+
 import DashboardShell from "@/components/layout/DashboardShell";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -26,6 +29,10 @@ import {
   TrendingUp,
   Utensils,
   Waves,
+  Sparkles,
+  AlertTriangle,
+  X,
+  Check,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -54,6 +61,7 @@ type MappingRow = {
   sdg_id: number;
   sign: 1 | -1;
   weight: number;
+  status: "draft" | "validated" | "rejected";
   justification: string | null;
   budget_codes?: { code: string; title_fr: string } | null;
   sdgs?: { number: number; title_fr: string; color_hex: string | null; icon_url?: string | null } | null;
@@ -140,9 +148,15 @@ export default function SdgMappingPage() {
   const [search, setSearch] = useState("");
   const [selectedMappingSdgId, setSelectedMappingSdgId] = useState<string>("all");
   const [isLoading, setIsLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<"form" | "list">("form");
   const [isSaving, setIsSaving] = useState(false);
+  const [isSuggesting, setIsSuggesting] = useState(false);
+  const [aiSuggestions, setAiSuggestions] = useState<any[]>([]);
+  const [appliedSdgNumbers, setAppliedSdgNumbers] = useState<Set<number>>(new Set());
+  const [aiSourceCode, setAiSourceCode] = useState<string>("");
 
   const isAdmin = profile?.role === "admin";
+  const canEdit = profile?.role === "admin" || profile?.role === "analyst";
 
   const filteredMappings = useMemo(() => {
     const normalizedSearch = search.toLowerCase();
@@ -230,6 +244,33 @@ export default function SdgMappingPage() {
     };
   }, [budgetCodes, formData.sign, formData.weight, selectedBudgetCodeIds]);
 
+  // --- Overload detection: total weight per budget code across ALL SDGs ---
+  const weightPerBudgetCode = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const m of mappings) {
+      // Skip the mapping being edited (its weight will be replaced)
+      if (editingId && m.id === editingId) continue;
+      const prev = totals.get(m.budget_code_id) ?? 0;
+      totals.set(m.budget_code_id, prev + Number(m.weight));
+    }
+    return totals;
+  }, [mappings, editingId]);
+
+  const overloadedCodes = useMemo(() => {
+    const newWeight = Number(formData.weight) || 0;
+    const result = new Map<string, { existing: number; projected: number }>();
+    for (const codeId of selectedBudgetCodeIds) {
+      const existing = weightPerBudgetCode.get(codeId) ?? 0;
+      const projected = existing + newWeight;
+      if (projected > 1.0001) { // small epsilon for float precision
+        result.set(codeId, { existing, projected });
+      }
+    }
+    return result;
+  }, [selectedBudgetCodeIds, formData.weight, weightPerBudgetCode]);
+
+  const hasOverload = overloadedCodes.size > 0;
+
   const loadData = async () => {
     setIsLoading(true);
     const supabase = createClient();
@@ -250,7 +291,7 @@ export default function SdgMappingPage() {
       supabase
         .from("budget_code_sdg_mapping")
         .select(
-          "id, budget_code_id, sdg_id, sign, weight, justification, budget_codes(code, title_fr), sdgs(number, title_fr, color_hex, icon_url)"
+          "id, budget_code_id, sdg_id, sign, weight, status, justification, budget_codes(code, title_fr), sdgs(number, title_fr, color_hex, icon_url)"
         )
         .order("updated_at", { ascending: false }),
     ]);
@@ -309,8 +350,8 @@ export default function SdgMappingPage() {
   };
 
   const submitMapping = async () => {
-    if (!isAdmin || !profile) {
-      toast.error("Seul l'administrateur peut modifier le mapping.");
+    if (!canEdit || !profile) {
+      toast.error("Vous n'avez pas les droits pour modifier le mapping.");
       return;
     }
     if (!formData.sdgId || selectedBudgetCodeIds.length === 0) {
@@ -324,6 +365,17 @@ export default function SdgMappingPage() {
       return;
     }
 
+    // Block save if any selected code would exceed 100%
+    if (hasOverload) {
+      const overloadedNames = Array.from(overloadedCodes.entries())
+        .map(([codeId, { projected }]) => {
+          const code = budgetCodes.find(c => c.id === codeId);
+          return `${code?.code ?? codeId} (${(projected * 100).toFixed(1)}%)`;
+        });
+      toast.error(`Surcharge détectée ! Les codes suivants dépassent 100% : ${overloadedNames.join(", ")}`);
+      return;
+    }
+
     setIsSaving(true);
     const supabase = createClient();
     const payloads = selectedBudgetCodeIds.map((budgetCodeId) => ({
@@ -331,6 +383,7 @@ export default function SdgMappingPage() {
       sdg_id: Number(formData.sdgId),
       sign: Number(formData.sign) as 1 | -1,
       weight,
+      status: isAdmin ? "validated" : "draft",
       justification: formData.justification.trim() || null,
       created_by: profile.id,
       updated_at: new Date().toISOString(),
@@ -345,17 +398,95 @@ export default function SdgMappingPage() {
 
     setIsSaving(false);
     if (response.error) {
-      toast.error(response.error.code === "23505" ? "Ce mapping existe deja." : response.error.message);
+      toast.error(
+        response.error.code === "23505"
+          ? "Ce mapping existe déjà ! Pour le modifier, utilisez le bouton ✏️ dans le tableau, ou supprimez-le d'abord."
+          : response.error.message
+      );
       return;
     }
 
     toast.success(
       editingId
         ? "Mapping mis a jour."
-        : `${selectedBudgetCodeIds.length} code(s) associe(s) a l'ODD.`
+        : `${selectedBudgetCodeIds.length} code(s) associe(s) a l'ODD${!isAdmin ? ' (en attente de validation)' : ''}.`
     );
+
+    // Mark this SDG as applied in AI suggestions panel
+    if (formData.sdgId && aiSuggestions.length > 0) {
+      const appliedSdg = sdgs.find(s => s.id === Number(formData.sdgId));
+      if (appliedSdg) {
+        markSuggestionApplied(appliedSdg.number);
+      }
+    }
+
     resetForm();
     loadData();
+  };
+
+  const suggestWithAI = async () => {
+    if (selectedBudgetCodeIds.length !== 1) {
+      toast.error("Veuillez sélectionner exactement un code budgétaire pour l'IA.");
+      return;
+    }
+
+    const selectedCode = budgetCodes.find((c) => c.id === selectedBudgetCodeIds[0]);
+    if (!selectedCode) return;
+
+    setIsSuggesting(true);
+    setAiSuggestions([]);
+    setAppliedSdgNumbers(new Set());
+    setAiSourceCode(selectedCode.code + " — " + selectedCode.title_fr);
+    const toastId = toast.loading("L'IA analyse le code budgétaire et identifie tous les ODD pertinents...");
+
+    try {
+      const response = await fetch("/api/ai/suggest-sdg", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: selectedCode.title_fr,
+          description: selectedCode.category,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Erreur lors de la suggestion");
+      }
+
+      if (data.suggestions && data.suggestions.length > 0) {
+        setAiSuggestions(data.suggestions);
+        toast.success(`L'IA a identifié ${data.suggestions.length} ODD pertinents !`, { id: toastId });
+      } else {
+        toast.error("Aucune suggestion trouvée.", { id: toastId });
+      }
+    } catch (error: any) {
+      toast.error(error.message, { id: toastId });
+    } finally {
+      setIsSuggesting(false);
+    }
+  };
+
+  const applySuggestion = (suggestion: any) => {
+    const targetSdg = sdgs.find((s) => s.number === suggestion.sdgNumber);
+    if (!targetSdg) {
+      toast.error("ODD introuvable dans la base de données.");
+      return;
+    }
+
+    setFormData({
+      sdgId: String(targetSdg.id),
+      sign: String(suggestion.sign),
+      weight: String(suggestion.suggestedWeight),
+      justification: suggestion.reasoning || "",
+    });
+    setSelectedMappingSdgId(String(targetSdg.id));
+    toast.info(`ODD ${suggestion.sdgNumber} appliqué au formulaire. Vérifiez et cliquez "Proposer".`);
+  };
+
+  const markSuggestionApplied = (sdgNumber: number) => {
+    setAppliedSdgNumbers((prev) => new Set([...prev, sdgNumber]));
   };
 
   const editMapping = (mapping: MappingRow) => {
@@ -370,7 +501,7 @@ export default function SdgMappingPage() {
   };
 
   const deleteMapping = async (id: string) => {
-    if (!isAdmin) return;
+    if (!canEdit) return;
     if (!window.confirm("Voulez-vous vraiment supprimer ce mapping ?")) return;
 
     const supabase = createClient();
@@ -383,6 +514,18 @@ export default function SdgMappingPage() {
     loadData();
   };
 
+  const updateStatus = async (id: string, status: "validated" | "rejected") => {
+    if (!isAdmin) return;
+    const supabase = createClient();
+    const { error } = await supabase.from("budget_code_sdg_mapping").update({ status }).eq("id", id);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success(`Mapping ${status === "validated" ? "validé" : "rejeté"}.`);
+    loadData();
+  };
+
   return (
     <DashboardShell
       active="sdg-mapping"
@@ -391,15 +534,19 @@ export default function SdgMappingPage() {
       role={profile?.role === "analyst" ? "analyst" : "admin"}
     >
       <div className="module-stack">
-        <section className="module-hero">
+        <section className="module-hero flex justify-between items-center">
           <div>
             <p className="module-stat-label">Moteur ODD</p>
             <h2 className="module-hero-title">Regles de contribution budgetaire</h2>
             <p className="module-hero-text">
               Chaque code budgetaire peut alimenter un ou plusieurs ODD. Le signe indique si la ligne contribue positivement ou negativement.
             </p>
+            <div className="flex items-center gap-3 mt-4">
+              <ExcelExportButton disabled={!canEdit} />
+              <ExcelImportButton onImportComplete={loadData} disabled={!canEdit} />
+            </div>
           </div>
-          <div className="module-hero-mark">
+          <div className="module-hero-mark hidden md:block">
             <Link2 className="w-8 h-8" />
           </div>
         </section>
@@ -411,7 +558,26 @@ export default function SdgMappingPage() {
           <StatCard label="Mode" value={isAdmin ? "Edition" : "Lecture"} />
         </div>
 
-        <section className="module-card module-form-card">
+        {/* Mobile Tabs */}
+        <div className="flex lg:hidden bg-slate-100 p-1 rounded-lg shrink-0">
+          <button 
+            onClick={() => setActiveTab("form")} 
+            className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${activeTab === "form" ? "bg-white shadow text-slate-900" : "text-slate-600 hover:text-slate-900"}`}
+          >
+            Nouveau Mapping
+          </button>
+          <button 
+            onClick={() => setActiveTab("list")} 
+            className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${activeTab === "list" ? "bg-white shadow text-slate-900" : "text-slate-600 hover:text-slate-900"}`}
+          >
+            Historique ({mappings.length})
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column: Form & AI */}
+          <div className={`lg:col-span-7 flex flex-col gap-6 ${activeTab === "form" ? "flex" : "hidden lg:flex"}`}>
+            <section className="module-card module-form-card">
           <div className="module-card-header">
             <div>
               <p className="module-stat-label">{editingId ? "Modification" : "Nouveau mapping"}</p>
@@ -424,9 +590,9 @@ export default function SdgMappingPage() {
             )}
           </div>
 
-          {!isAdmin && (
+          {!canEdit && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-              Consultation seule: les mappings sont modifies par l'administrateur.
+              Consultation seule: vous n'avez pas les droits pour modifier.
             </div>
           )}
 
@@ -435,7 +601,7 @@ export default function SdgMappingPage() {
               <select
                 value={formData.sdgId}
                 onChange={(event) => handleFormSdgChange(event.target.value)}
-                disabled={!isAdmin}
+                disabled={!canEdit}
                 className="module-input"
               >
                 <option value="">Selectionner un ODD</option>
@@ -450,7 +616,7 @@ export default function SdgMappingPage() {
               <select
                 value={formData.sign}
                 onChange={(event) => setFormData({ ...formData, sign: event.target.value })}
-                disabled={!isAdmin}
+                disabled={!canEdit}
                 className="module-input"
               >
                 <option value="1">Positif</option>
@@ -465,7 +631,7 @@ export default function SdgMappingPage() {
                 step="0.001"
                 value={formData.weight}
                 onChange={(event) => setFormData({ ...formData, weight: event.target.value })}
-                disabled={!isAdmin}
+                disabled={!canEdit}
                 className="module-input"
               />
             </Field>
@@ -483,10 +649,10 @@ export default function SdgMappingPage() {
             <div className="mapping-picker-head">
               <span>Selection multiple des codes budgetaires</span>
               <div className="mapping-picker-actions">
-                <button type="button" onClick={selectVisibleCodes} disabled={!isAdmin || Boolean(editingId) || !formData.sdgId}>
+                <button type="button" onClick={selectVisibleCodes} disabled={!canEdit || Boolean(editingId) || !formData.sdgId}>
                   Tout selectionner
                 </button>
-                <button type="button" onClick={() => setSelectedBudgetCodeIds([])} disabled={!isAdmin || Boolean(editingId)}>
+                <button type="button" onClick={() => setSelectedBudgetCodeIds([])} disabled={!canEdit || Boolean(editingId)}>
                   Vider
                 </button>
               </div>
@@ -495,7 +661,7 @@ export default function SdgMappingPage() {
               <input
                 value={codeSearch}
                 onChange={(event) => setCodeSearch(event.target.value)}
-                disabled={!isAdmin}
+                disabled={!canEdit}
                 className="module-input"
                 placeholder="Rechercher un code ou un libelle"
               />
@@ -534,16 +700,22 @@ export default function SdgMappingPage() {
               {filteredBudgetCodes.map((code) => {
                 const isSelected = selectedBudgetCodeIds.includes(code.id);
                 const isAlreadyMapped = mappedCodeIdsForFormSdg.has(code.id);
+                const existingWeight = weightPerBudgetCode.get(code.id) ?? 0;
+                const newWeight = Number(formData.weight) || 0;
+                const projectedWeight = isSelected ? existingWeight + newWeight : existingWeight;
+                const isOverloaded = isSelected && projectedWeight > 1.0001;
+                const usedPercent = Math.min(existingWeight * 100, 100);
+                const projectedPercent = Math.min(projectedWeight * 100, 120); // allow visual overflow
 
                 return (
                   <label
                     key={code.id}
-                    className={`mapping-code-option ${isSelected ? "selected" : ""} ${isAlreadyMapped ? "mapped" : ""}`}
+                    className={`mapping-code-option ${isSelected ? "selected" : ""} ${isAlreadyMapped ? "mapped" : ""} ${isOverloaded ? "overloaded" : ""}`}
                   >
                     <input
                       type="checkbox"
                       checked={isSelected}
-                      disabled={!isAdmin || Boolean(editingId) || isAlreadyMapped}
+                      disabled={!canEdit || Boolean(editingId) || isAlreadyMapped}
                       onChange={() => toggleBudgetCode(code.id)}
                     />
                     <strong className="mapping-code-value">{code.code}</strong>
@@ -551,7 +723,36 @@ export default function SdgMappingPage() {
                       <small title={code.title_fr}>{code.title_fr}</small>
                     </span>
                     <em>{code.category?.trim() || "Non classe"}</em>
-                    {isAlreadyMapped && <b>Deja associe</b>}
+                    {isAlreadyMapped && (
+                      <b title="Ce code est déjà associé à cet ODD. Pour modifier, utilisez le bouton ✏️ dans le tableau ci-dessous, ou supprimez le mapping existant.">
+                        ✓ Déjà mappé — Modifier ou supprimer ci-dessous
+                      </b>
+                    )}
+                    {isSelected && existingWeight > 0 && (
+                      <div className="code-weight-bar">
+                        <div className="code-weight-track">
+                          <div
+                            className={`code-weight-fill existing`}
+                            style={{ width: `${Math.min(existingWeight * 100, 100)}%` }}
+                          />
+                          <div
+                            className={`code-weight-fill-new ${projectedPercent > 100 ? 'overloaded' : projectedPercent > 80 ? 'warning' : ''}`}
+                            style={{
+                              left: `${Math.min(existingWeight * 100, 100)}%`,
+                              width: `${Math.min(newWeight * 100, 100 - Math.min(existingWeight * 100, 100))}%`,
+                            }}
+                          />
+                        </div>
+                        <span className={`code-weight-label ${isOverloaded ? 'text-red-600 font-bold' : ''}`}>
+                          {(existingWeight * 100).toFixed(0)}% + {(newWeight * 100).toFixed(0)}% = {projectedPercent.toFixed(0)}%
+                        </span>
+                        {isOverloaded && (
+                          <span className="code-overload-badge">
+                            <AlertTriangle className="w-3 h-3" /> Surcharge
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </label>
                 );
               })}
@@ -570,25 +771,149 @@ export default function SdgMappingPage() {
               <textarea
                 value={formData.justification}
                 onChange={(event) => setFormData({ ...formData, justification: event.target.value })}
-                disabled={!isAdmin}
+                disabled={!canEdit}
                 className="module-input mapping-justification-input"
                 placeholder="Pourquoi ce code est lie a cet ODD ?"
               />
             </Field>
-            <button
-              type="button"
-              className="module-primary-button"
-              onClick={submitMapping}
-              disabled={!isAdmin || isSaving}
-            >
-              {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-              {editingId ? "Mettre a jour" : "Ajouter le mapping"}
-            </button>
+            <div className="sticky bottom-0 left-0 right-0 p-4 bg-white/80 backdrop-blur-xl border-t border-slate-200 lg:static lg:p-0 lg:bg-transparent lg:border-t-0 flex flex-col gap-2 justify-end z-20 shadow-[0_-10px_40px_rgba(0,0,0,0.05)] lg:shadow-none -mx-4 lg:mx-0">
+              {hasOverload && (
+                <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>
+                    <strong>{overloadedCodes.size} code(s)</strong> dépasse(nt) 100% de coefficient total.
+                    Réduisez le coefficient ou retirez des codes.
+                  </span>
+                </div>
+              )}
+              {canEdit && !editingId && (
+                <button
+                  type="button"
+                  className="flex items-center justify-center gap-2 px-4 py-3 lg:py-2 bg-indigo-50 text-indigo-600 rounded-xl font-medium border border-indigo-100 hover:bg-indigo-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  onClick={suggestWithAI}
+                  disabled={isSuggesting || selectedBudgetCodeIds.length !== 1}
+                  title={selectedBudgetCodeIds.length !== 1 ? "Sélectionnez exactement 1 code pour utiliser l'IA" : "Demander à l'IA de suggérer un ODD"}
+                >
+                  {isSuggesting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-4 h-4" />
+                  )}
+                  Suggérer avec l'IA
+                </button>
+              )}
+              <button
+                type="button"
+                className={`module-primary-button w-full py-3 lg:py-2 ${hasOverload ? 'opacity-50 cursor-not-allowed' : ''}`}
+                onClick={submitMapping}
+                disabled={!canEdit || isSaving || hasOverload}
+              >
+                {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                {editingId ? "Mettre a jour" : (isAdmin ? "Ajouter le mapping" : "Proposer le mapping")}
+              </button>
+            </div>
           </div>
         </section>
 
-        <section className="module-card">
-          <div className="module-card-header">
+        {/* AI Suggestions Panel */}
+        {aiSuggestions.length > 0 && (
+          <section className="module-card" style={{ borderColor: '#818cf8', borderWidth: 2 }}>
+            <div className="module-card-header">
+              <div>
+                <p className="module-stat-label" style={{ color: '#6366f1' }}>
+                  <Sparkles className="w-4 h-4 inline-block mr-1" />
+                  Suggestions de l'IA pour : {aiSourceCode}
+                </p>
+                <h3>Distribution ODD proposée ({aiSuggestions.length} ODD identifiés)</h3>
+              </div>
+              <button
+                type="button"
+                className="module-secondary-button"
+                onClick={() => setAiSuggestions([])}
+              >
+                <X className="w-4 h-4" /> Fermer
+              </button>
+            </div>
+
+            {/* Stacked bar showing total distribution */}
+            <div className="ai-distribution-bar">
+              {aiSuggestions.map((s) => {
+                const sdg = sdgs.find((g) => g.number === s.sdgNumber);
+                return (
+                  <div
+                    key={s.sdgNumber}
+                    className="ai-distribution-segment"
+                    style={{
+                      width: `${s.suggestedWeight * 100}%`,
+                      background: sdg?.color_hex || '#6366f1',
+                    }}
+                    title={`ODD ${s.sdgNumber}: ${(s.suggestedWeight * 100).toFixed(0)}%`}
+                  >
+                    {s.suggestedWeight >= 0.08 && <span>{s.sdgNumber}</span>}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* List of suggestions */}
+            <div className="ai-suggestions-list">
+              {aiSuggestions.map((s) => {
+                const sdg = sdgs.find((g) => g.number === s.sdgNumber);
+                const isApplied = appliedSdgNumbers.has(s.sdgNumber);
+
+                return (
+                  <div
+                    key={s.sdgNumber}
+                    className={`ai-suggestion-card ${isApplied ? 'applied' : ''}`}
+                  >
+                    <div className="ai-suggestion-header">
+                      <div className="ai-suggestion-sdg">
+                        <div
+                          className="ai-suggestion-dot"
+                          style={{ background: sdg?.color_hex || '#6366f1' }}
+                        />
+                        <strong>ODD {s.sdgNumber}</strong>
+                        <span className="ai-suggestion-title">{sdg?.title_fr || ''}</span>
+                      </div>
+                      <div className="ai-suggestion-meta">
+                        <span className="ai-suggestion-weight">{(s.suggestedWeight * 100).toFixed(0)}%</span>
+                        <span className={`ai-suggestion-confidence ${s.confidence >= 0.8 ? 'high' : s.confidence >= 0.5 ? 'mid' : 'low'}`}>
+                          {(s.confidence * 100).toFixed(0)}% confiance
+                        </span>
+                      </div>
+                    </div>
+                    <p className="ai-suggestion-reasoning">{s.reasoning}</p>
+                    <div className="ai-suggestion-actions">
+                      {isApplied ? (
+                        <span className="ai-suggestion-applied-badge">
+                          <Check className="w-3.5 h-3.5" /> Proposé
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => applySuggestion(s)}
+                          className="ai-suggestion-apply-btn"
+                        >
+                          Appliquer au formulaire →
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <p className="ai-suggestions-hint">
+              Cliquez sur «&nbsp;Appliquer au formulaire&nbsp;» pour remplir le formulaire ci-dessus, puis vérifiez et cliquez «&nbsp;Proposer le mapping&nbsp;» pour chaque ODD.
+            </p>
+          </section>
+        )}
+          </div>
+
+          {/* Right Column: Existing Mappings */}
+          <div className={`lg:col-span-5 ${activeTab === "list" ? "block" : "hidden lg:block"}`}>
+            <section className="module-card">
+              <div className="module-card-header">
             <div>
               <p className="module-stat-label">Associations existantes</p>
               <h3>Mappings Code {"->"} ODD</h3>
@@ -646,7 +971,7 @@ export default function SdgMappingPage() {
                   </div>
                   <div className="mapping-detail-actions">
                     <span className="score-chip">{visibleMappings.length} code(s)</span>
-                    {selectedMappingSdgId !== "all" && isAdmin && (
+                    {selectedMappingSdgId !== "all" && canEdit && (
                       <button type="button" onClick={() => handleFormSdgChange(selectedMappingSdgId)}>
                         Ajouter ici
                       </button>
@@ -674,22 +999,37 @@ export default function SdgMappingPage() {
                           {mapping.sign === 1 ? "Positif" : "Negatif"}
                         </span>
                         <strong>{Number(mapping.weight).toFixed(3)}</strong>
+                        {mapping.status === "draft" && <span className="status-chip" style={{ background: '#fef3c7', color: '#92400e', borderColor: '#fde68a' }}>Brouillon</span>}
+                        {mapping.status === "validated" && <span className="status-chip active">Validé</span>}
+                        {mapping.status === "rejected" && <span className="status-chip inactive">Rejeté</span>}
                       </div>
                       <p className="mapping-mini-note" title={mapping.justification || ""}>
                         {mapping.justification || "Sans justification"}
                       </p>
                       <div className="table-actions">
-                        <button type="button" title="Modifier" onClick={() => editMapping(mapping)} disabled={!isAdmin}>
+                        {isAdmin && mapping.status === "draft" && (
+                          <>
+                            <button type="button" title="Valider" onClick={() => updateStatus(mapping.id, "validated")} className="text-green-600 hover:bg-green-50 p-1 rounded">
+                              <CheckCircle2 className="w-4 h-4" />
+                            </button>
+                            <button type="button" title="Rejeter" onClick={() => updateStatus(mapping.id, "rejected")} className="text-red-600 hover:bg-red-50 p-1 rounded">
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
+                        )}
+                        <button type="button" title="Modifier" onClick={() => editMapping(mapping)} disabled={!canEdit || (!isAdmin && mapping.status !== "draft")}>
                           <Pencil className="w-4 h-4" />
                         </button>
-                        <button type="button" title="Supprimer" onClick={() => deleteMapping(mapping.id)} disabled={!isAdmin}>
+                        <button type="button" title="Supprimer" onClick={() => deleteMapping(mapping.id)} disabled={!canEdit || (!isAdmin && mapping.status !== "draft")}>
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     </article>
                   ))}
-                  {!visibleMappings.length && (
-                    <div className="module-empty-state">Aucun code associe a cet ODD.</div>
+                  {visibleMappings.length === 0 && (
+                    <div className="mapping-empty-state">
+                      <p>Aucun mapping trouve pour cette recherche ou cet ODD.</p>
+                    </div>
                   )}
                 </div>
               </div>
@@ -698,6 +1038,8 @@ export default function SdgMappingPage() {
             <div className="module-empty-state">Aucun mapping trouve.</div>
           )}
         </section>
+        </div>
+        </div>
       </div>
     </DashboardShell>
   );
