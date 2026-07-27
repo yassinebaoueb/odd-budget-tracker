@@ -46,6 +46,7 @@ export function useBudgetImport() {
   const [status, setStatus] = useState<"idle" | "cleaning" | "confirming" | "success" | "error">("idle");
   const [result, setResult] = useState<ValidationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [importProgress, setImportProgress] = useState<number>(0);
 
   useEffect(() => {
     const fetchMunicipalities = async () => {
@@ -88,8 +89,6 @@ export function useBudgetImport() {
         throw new Error(data.message || "Failed to process the file");
       }
 
-      // Check if Python script found a different municipality/year
-      // We overwrite python's year with the one selected in the UI since the rule says so.
       data.rows = data.rows.map((row: any) => ({
         ...row,
         year: year,
@@ -108,6 +107,15 @@ export function useBudgetImport() {
 
     setStatus("confirming");
     setError(null);
+    setImportProgress(0);
+
+    const progressInterval = setInterval(() => {
+      setImportProgress(prev => {
+        if (prev >= 95) return prev;
+        const increment = prev < 40 ? 10 : prev < 70 ? 5 : 2;
+        return prev + increment;
+      });
+    }, 1000);
 
     try {
       const fileUrl = `budget_files/${municipalityId}/${year}/${file?.name || "import.xlsx"}`;
@@ -125,16 +133,20 @@ export function useBudgetImport() {
 
       const data = await response.json();
 
+      clearInterval(progressInterval);
+
       if (!response.ok || data.status === "error") {
         throw new Error(data.message || "Failed to import the data");
       }
 
+      setImportProgress(100);
       setStatus("success");
       setFile(null);
       setResult(null);
       setBudgetType("");
       
     } catch (err: any) {
+      clearInterval(progressInterval);
       setError(err.message);
       setStatus("error");
     }
@@ -160,6 +172,7 @@ export function useBudgetImport() {
     status,
     result,
     error,
+    importProgress,
     handleClean,
     handleConfirm,
     reset,

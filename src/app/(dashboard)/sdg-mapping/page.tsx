@@ -2,6 +2,8 @@
 
 import { ExcelExportButton } from "@/components/mapping/ExcelExportButton";
 import { ExcelImportButton } from "@/components/mapping/ExcelImportButton";
+import { BatchAIMappingModal } from "@/components/mapping/BatchAIMappingModal";
+
 
 import DashboardShell from "@/components/layout/DashboardShell";
 import { createClient } from "@/lib/supabase/client";
@@ -146,6 +148,8 @@ export default function SdgMappingPage() {
   const [codeListMode, setCodeListMode] = useState<"available" | "selected" | "all">("available");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
+
   const [selectedMappingSdgId, setSelectedMappingSdgId] = useState<string>("all");
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"form" | "list">("form");
@@ -517,7 +521,8 @@ export default function SdgMappingPage() {
   const updateStatus = async (id: string, status: "validated" | "rejected") => {
     if (!isAdmin) return;
     const supabase = createClient();
-    const { error } = await supabase.from("budget_code_sdg_mapping").update({ status }).eq("id", id);
+    const { error } = await (supabase.from("budget_code_sdg_mapping") as any).update({ status }).eq("id", id);
+
     if (error) {
       toast.error(error.message);
       return;
@@ -541,15 +546,33 @@ export default function SdgMappingPage() {
             <p className="module-hero-text">
               Chaque code budgetaire peut alimenter un ou plusieurs ODD. Le signe indique si la ligne contribue positivement ou negativement.
             </p>
-            <div className="flex items-center gap-3 mt-4">
+            <div className="flex flex-wrap items-center gap-3 mt-4">
               <ExcelExportButton disabled={!canEdit} />
               <ExcelImportButton onImportComplete={loadData} disabled={!canEdit} />
+              <button
+                type="button"
+                onClick={() => setIsBatchModalOpen(true)}
+                disabled={!canEdit}
+                className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-xs rounded-xl shadow-md flex items-center gap-2 transition disabled:opacity-50"
+              >
+                <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
+                Mapping IA par Municipalité
+              </button>
             </div>
           </div>
           <div className="module-hero-mark hidden md:block">
             <Link2 className="w-8 h-8" />
           </div>
         </section>
+
+        <BatchAIMappingModal
+          isOpen={isBatchModalOpen}
+          onClose={() => setIsBatchModalOpen(false)}
+          onSuccess={loadData}
+          sdgs={sdgs}
+          userRole={isAdmin ? "admin" : profile?.role === "analyst" ? "analyst" : "reader"}
+        />
+
 
         <div className="module-stats-grid">
           <StatCard label="Codes actifs" value={budgetCodes.filter((code) => code.is_active).length.toString()} />

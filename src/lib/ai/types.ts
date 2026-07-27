@@ -6,7 +6,24 @@ export interface SDGSuggestion {
   reasoning: string;
 }
 
+export interface BatchCodeInput {
+  codeId: string;
+  code: string;
+  title: string;
+  category?: string | null;
+  line_type?: string | null;
+}
+
+export interface BatchCodeSDGSuggestion {
+  codeId: string;
+  code: string;
+  title: string;
+  suggestions: SDGSuggestion[];
+}
+
 export interface AIProvider {
   name: string;
   suggestSDGs(title: string, description?: string): Promise<SDGSuggestion[]>;
+  suggestBatchSDGs?(codes: BatchCodeInput[]): Promise<BatchCodeSDGSuggestion[]>;
 }
+

@@ -69,10 +69,6 @@ export default function CartographyPage() {
       codeIdToCategory.set(c.id, cat);
     });
 
-    const categoryList = Array.from(categoryMap.entries())
-      .map(([name, count]) => ({ id: name, name, totalCodes: count }))
-      .sort((a, b) => b.totalCodes - a.totalCodes); // largest categories first
-
     // Create links between SDGs and Categories
     // We aggregate weights for same SDG-Category pairs
     const linkMap = new Map<string, { sdg_id: number; category: string; weight: number }>();
@@ -93,7 +89,6 @@ export default function CartographyPage() {
       }
     });
 
-    // Normalize weights slightly so thickest line isn't insanely thick
     const allLinks = Array.from(linkMap.values()).map((l, i) => ({
       id: `link_${i}`,
       sdg_id: l.sdg_id,
@@ -101,6 +96,14 @@ export default function CartographyPage() {
       weight: l.weight,
       sign: "1" // Simplified for graph
     }));
+
+    // Filter categories to only include those that have at least one link
+    const mappedCategories = new Set(allLinks.map(l => l.category));
+    
+    const categoryList = Array.from(categoryMap.entries())
+      .filter(([name]) => mappedCategories.has(name))
+      .map(([name, count]) => ({ id: name, name, totalCodes: count }))
+      .sort((a, b) => b.totalCodes - a.totalCodes); // largest categories first
 
     return { categories: categoryList, links: allLinks };
   }, [budgetCodes, mappings]);

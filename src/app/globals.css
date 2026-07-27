@@ -2112,3 +2112,117 @@ textarea.module-control {
     display: none;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   SDG RADAR CHART
+   ═══════════════════════════════════════════════════════════ */
+
+.radar-chart-container {
+  width: 100%;
+  min-height: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0;
+}
+
+.radar-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  color: #94a3b8;
+  font-size: 0.95rem;
+  text-align: center;
+  padding: 24px;
+}
+
+/* Tooltip */
+.radar-tooltip {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  min-width: 200px;
+  overflow: hidden;
+  font-size: 0.85rem;
+}
+
+.radar-tooltip-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  font-weight: 700;
+  color: #1e293b;
+  border-bottom: 2px solid #e2e8f0;
+  font-size: 0.9rem;
+}
+
+.radar-tooltip-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.radar-tooltip-body {
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.radar-tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.radar-tooltip-row span {
+  color: #64748b;
+}
+
+.radar-tooltip-row strong {
+  color: #1e293b;
+}
+
+/* View toggle (Tableau / Graphique) */
+.results-view-toggle {
+  display: inline-flex;
+  border-radius: 10px;
+  background: #f1f5f9;
+  padding: 3px;
+  gap: 2px;
+}
+
+.results-view-toggle button {
+  padding: 6px 16px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.results-view-toggle button:hover {
+  color: #334155;
+}
+
+.results-view-toggle button.active {
+  background: white;
+  color: #1e293b;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+@media (max-width: 768px) {
+  .radar-chart-container {
+    min-height: 320px;
+  }
+}

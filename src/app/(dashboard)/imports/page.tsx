@@ -31,6 +31,7 @@ export default function ImportsPage() {
     status,
     result,
     error,
+    importProgress,
     handleClean,
     handleConfirm,
     reset,
@@ -259,6 +260,37 @@ export default function ImportsPage() {
                     </button>
                   )}
                 </div>
+
+                {/* Progress Bar Overlay */}
+                <AnimatePresence>
+                  {status === "confirming" && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -10, height: 0 }}
+                      animate={{ opacity: 1, y: 0, height: "auto" }}
+                      exit={{ opacity: 0, y: -10, height: 0 }}
+                      className="bg-white p-5 rounded-2xl border border-blue-200 shadow-sm overflow-hidden"
+                    >
+                      <div className="flex justify-between items-center mb-2">
+                        <span className="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                          <Loader2 className="w-4 h-4 text-blue-500 animate-spin" />
+                          Création des codes et insertion des lignes en cours...
+                        </span>
+                        <span className="text-sm font-bold text-blue-600">{importProgress}%</span>
+                      </div>
+                      <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                        <motion.div 
+                          className="bg-blue-600 h-2.5 rounded-full"
+                          initial={{ width: 0 }}
+                          animate={{ width: `${importProgress}%` }}
+                          transition={{ duration: 0.5 }}
+                        />
+                      </div>
+                      <p className="text-xs text-slate-500 mt-2 text-right">
+                        Cette opération peut prendre jusqu'à 30 secondes pour créer les nouveaux codes.
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
                 {/* Success Message Overlay */}
                 <AnimatePresence>

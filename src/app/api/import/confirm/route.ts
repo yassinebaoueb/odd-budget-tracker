@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
       rowsByMunicipality.get(key)!.push(row);
     }
 
-    // 5. Resolve municipality UUIDs from codes
+    // 5. Resolve municipality UUIDs from codes (auto-create missing ones)
     const municipalityCodes = [...rowsByMunicipality.keys()];
     const { data: rawMunicipalities, error: muniError } = await adminClient
       .from("municipalities")
@@ -117,17 +117,108 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Check for unresolved municipalities
+    // 5b. Auto-create missing governorates and municipalities from CSV data
     const unresolvedCodes = municipalityCodes.filter(c => !muniCodeToId.has(c));
     if (unresolvedCodes.length > 0) {
-      return NextResponse.json(
-        {
-          status: "error",
-          message: `${unresolvedCodes.length} municipality codes not found in database`,
-          unresolved_codes: unresolvedCodes.slice(0, 20),
-        },
-        { status: 400 }
-      );
+      // Build lookup: municipality_code -> { name, governorate_code, governorate_name }
+      const muniInfoMap = new Map<string, {
+        name_ar: string;
+        gov_code: string;
+        gov_name_ar: string;
+      }>();
+      for (const row of rows) {
+        if (unresolvedCodes.includes(row.municipality_code) && !muniInfoMap.has(row.municipality_code)) {
+          muniInfoMap.set(row.municipality_code, {
+            name_ar: row.municipality_name_ar || `بلدية ${row.municipality_code}`,
+            gov_code: row.governorate_code || "0",
+            gov_name_ar: row.governorate_name_ar || `ولاية ${row.governorate_code || "0"}`,
+          });
+        }
+      }
+
+      // Auto-create governorates first
+      const uniqueGovs = new Map<string, string>();
+      for (const info of muniInfoMap.values()) {
+        if (!uniqueGovs.has(info.gov_code)) {
+          uniqueGovs.set(info.gov_code, info.gov_name_ar);
+        }
+      }
+
+      // Fetch existing governorates
+      const govCodes = [...uniqueGovs.keys()];
+      const { data: existingGovs } = await adminClient
+        .from("governorates")
+        .select("id, code")
+        .in("code", govCodes);
+
+      const govCodeToId = new Map<string, number>();
+      for (const g of (existingGovs as unknown as { id: number; code: string }[]) || []) {
+        govCodeToId.set(g.code, g.id);
+      }
+
+      // Create missing governorates
+      const missingGovCodes = govCodes.filter(c => !govCodeToId.has(c));
+      if (missingGovCodes.length > 0) {
+        const newGovs = missingGovCodes.map(code => ({
+          code,
+          name_ar: uniqueGovs.get(code) || `ولاية ${code}`,
+          name_fr: uniqueGovs.get(code) || `Gouvernorat ${code}`,
+        }));
+
+        for (const gov of newGovs) {
+          const { data: insertedGov, error: govErr } = await adminClient
+            .from("governorates")
+            .upsert(gov as any, { onConflict: "code" })
+            .select("id, code")
+            .single();
+
+          if (!govErr && insertedGov) {
+            const ig = insertedGov as unknown as { id: number; code: string };
+            govCodeToId.set(ig.code, ig.id);
+          }
+        }
+      }
+
+      // Now create missing municipalities
+      const newMunis = unresolvedCodes.map(code => {
+        const info = muniInfoMap.get(code)!;
+        const govId = govCodeToId.get(info.gov_code) || 1;
+        return {
+          municipality_code: code,
+          name_ar: info.name_ar,
+          name_fr: info.name_ar, // Use Arabic name as French fallback
+          governorate_id: govId,
+          is_active: true,
+        };
+      });
+
+      const MUNI_BATCH = 200;
+      for (let i = 0; i < newMunis.length; i += MUNI_BATCH) {
+        const batch = newMunis.slice(i, i + MUNI_BATCH);
+        const { data: inserted, error: insertErr } = await adminClient
+          .from("municipalities")
+          .upsert(batch as any, { onConflict: "municipality_code", ignoreDuplicates: true })
+          .select("id, municipality_code");
+
+        if (!insertErr && inserted) {
+          for (const im of inserted as unknown as { id: string; municipality_code: string }[]) {
+            muniCodeToId.set(im.municipality_code, im.id);
+          }
+        }
+      }
+
+      // Re-fetch any still missing (ignoreDuplicates edge case)
+      const stillMissing = unresolvedCodes.filter(c => !muniCodeToId.has(c));
+      if (stillMissing.length > 0) {
+        const { data: refetched } = await adminClient
+          .from("municipalities")
+          .select("id, municipality_code")
+          .in("municipality_code", stillMissing);
+
+        for (const rm of (refetched as unknown as { id: string; municipality_code: string }[]) || []) {
+          muniCodeToId.set(rm.municipality_code, rm.id);
+        }
+      }
     }
 
     // 6. Resolve budget_code IDs for matching
@@ -144,12 +235,71 @@ export async function POST(request: NextRequest) {
       codeToId.set(bc.code, bc.id);
     }
 
+    // 6b. Auto-create missing budget codes from the imported data
+    const missingCodes = budgetCodes.filter(c => !codeToId.has(c));
+    if (missingCodes.length > 0) {
+      // Build a map of code -> title from the imported rows (take the first title found)
+      const codeTitleMap = new Map<string, { title: string; lineType: string }>();
+      for (const row of rows) {
+        if (missingCodes.includes(row.budget_code) && !codeTitleMap.has(row.budget_code)) {
+          codeTitleMap.set(row.budget_code, {
+            title: row.budget_title || `Code ${row.budget_code}`,
+            lineType: row.line_type || "expense",
+          });
+        }
+      }
+
+      const newCodes = missingCodes.map(code => {
+        const info = codeTitleMap.get(code);
+        return {
+          code,
+          title_fr: info?.title || `Code ${code}`,
+          title_ar: info?.title || null,
+          line_type: info?.lineType || "expense",
+          is_active: true,
+          created_by: profile.id,
+        };
+      });
+
+      // Batch insert in chunks of 500
+      const CODE_BATCH = 500;
+      for (let i = 0; i < newCodes.length; i += CODE_BATCH) {
+        const batch = newCodes.slice(i, i + CODE_BATCH);
+        const { data: insertedCodes, error: insertCodesError } = await adminClient
+          .from("budget_codes")
+          .upsert(batch as any, { onConflict: "code", ignoreDuplicates: true })
+          .select("id, code");
+
+        if (insertCodesError) {
+          console.error("[Auto-create codes error]", insertCodesError.message);
+        } else if (insertedCodes) {
+          for (const ic of insertedCodes as unknown as { id: string; code: string }[]) {
+            codeToId.set(ic.code, ic.id);
+          }
+        }
+      }
+
+      // Re-fetch any codes that were upserted but not returned (ignoreDuplicates edge case)
+      const stillMissing = missingCodes.filter(c => !codeToId.has(c));
+      if (stillMissing.length > 0) {
+        const { data: refetchedCodes } = await adminClient
+          .from("budget_codes")
+          .select("id, code")
+          .in("code", stillMissing);
+        
+        for (const rc of (refetchedCodes as unknown as { id: string; code: string }[]) || []) {
+          codeToId.set(rc.code, rc.id);
+        }
+      }
+    }
+
     // 7. Create budget_imports + budget_lines for each municipality
     const year = rows[0].year;
     const results = {
       imports_created: 0,
       lines_inserted: 0,
       lines_matched: 0,
+      codes_created: missingCodes.length,
       errors: [] as string[],
     };
 
@@ -233,7 +383,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       status: results.errors.length === 0 ? "success" : "partial",
-      message: `Imported ${results.lines_inserted} budget lines across ${results.imports_created} municipalities`,
+      message: `Imported ${results.lines_inserted} budget lines across ${results.imports_created} municipalities. ${results.codes_created > 0 ? `${results.codes_created} nouveaux codes budgétaires créés automatiquement.` : ""}`,
       results,
     });
 

@@ -1,8 +1,9 @@
 "use client";
 
 import DashboardShell from "@/components/layout/DashboardShell";
+import SDGRadarChart from "@/components/charts/SDGRadarChart";
 import { createClient } from "@/lib/supabase/client";
-import { AlertTriangle, BarChart3, Calculator, CheckCircle2, History, Loader2, Play, RefreshCcw } from "lucide-react";
+import { AlertTriangle, BarChart3, Calculator, CheckCircle2, History, Loader2, Play, Radar as RadarIcon, RefreshCcw, Table2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -67,6 +68,7 @@ export default function ResultsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingQuality, setIsLoadingQuality] = useState(false);
   const [isCalculating, setIsCalculating] = useState(false);
+  const [viewMode, setViewMode] = useState<"chart" | "table">("chart");
 
   const role = profile?.role === "admin" ? "admin" : "analyst";
   const selectedMunicipality = municipalities.find((item) => item.id === municipalityId);
@@ -381,10 +383,30 @@ export default function ResultsPage() {
               <p className="module-stat-label">{selectedMunicipality?.name_fr ?? "Resultats"}</p>
               <h3>Resultats enregistres dans sdg_results</h3>
             </div>
+            <div className="results-view-toggle">
+              <button
+                type="button"
+                className={viewMode === "chart" ? "active" : ""}
+                onClick={() => setViewMode("chart")}
+              >
+                <RadarIcon className="w-4 h-4" />
+                Graphique
+              </button>
+              <button
+                type="button"
+                className={viewMode === "table" ? "active" : ""}
+                onClick={() => setViewMode("table")}
+              >
+                <Table2 className="w-4 h-4" />
+                Tableau
+              </button>
+            </div>
           </div>
 
           {isLoading ? (
             <div className="module-empty-state">Chargement...</div>
+          ) : viewMode === "chart" ? (
+            <SDGRadarChart results={results} />
           ) : (
             <div className="module-table-wrap">
               <table className="module-table">
