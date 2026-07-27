@@ -171,6 +171,8 @@ export function BatchAIMappingModal({
     }
   }, [selectedMunicipalityId, selectedYear]);
 
+  const [progressText, setProgressText] = useState<string>("");
+
   const handleGenerateProposals = async () => {
     if (!selectedMunicipalityId || !selectedYear) {
       toast.error("Veuillez sélectionner une municipalité et une année.");
@@ -179,8 +181,10 @@ export function BatchAIMappingModal({
 
     setIsGenerating(true);
     setProposals([]);
+    setProgressText("Préparation de l'analyse des codes...");
 
     try {
+      // Step 1: Initial call to get target codes
       const res = await fetch("/api/ai/batch-suggest-sdg", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -188,7 +192,6 @@ export function BatchAIMappingModal({
           municipality_id: selectedMunicipalityId,
           year: selectedYear,
           only_unmapped: onlyUnmapped,
-
         }),
       });
 
@@ -213,11 +216,17 @@ export function BatchAIMappingModal({
         }
       }
     } catch (err: any) {
-      toast.error(err.message || "Erreur lors de la génération par l'IA");
+      toast.error(
+        err.message?.includes("Failed to fetch")
+          ? "Le serveur IA local n'a pas répondu à temps. Assurez-vous qu'Ollama est démarré sur http://localhost:11434."
+          : err.message || "Erreur lors de la génération par l'IA"
+      );
     } finally {
       setIsGenerating(false);
+      setProgressText("");
     }
   };
+
 
   const handleUpdateSuggestion = (
     codeIndex: number,
@@ -488,8 +497,9 @@ export function BatchAIMappingModal({
             <div className="py-12 flex flex-col items-center justify-center space-y-3">
               <Loader2 className="w-10 h-10 animate-spin text-blue-500" />
               <p className="text-sm font-medium text-slate-300">
-                L'IA analyse les codes budgétaires pour <strong>{selectedMuniName}</strong>...
+                {progressText || `L'IA analyse les codes budgétaires pour ${selectedMuniName}...`}
               </p>
+
               <p className="text-xs text-slate-500">
                 Calcul des poids, des impacts et des justifications selon les règles ODD.
               </p>

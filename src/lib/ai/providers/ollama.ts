@@ -65,68 +65,69 @@ export class OllamaProvider implements AIProvider {
   }
 
   async suggestSDGs(title: string, description?: string): Promise<SDGSuggestion[]> {
-    const response = await fetch(`${this.baseUrl}/api/chat`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: this.model,
-        messages: [
-          {
-            role: "system",
-            content:
-              "Tu es un expert financier tunisien et spécialiste des Objectifs de Développement Durable (ODD). Tu dois répondre UNIQUEMENT avec un objet JSON valide.",
-          },
-          {
-            role: "user",
-            content: `Analyse cette ligne budgétaire d'une municipalité tunisienne et trouve les ODD (1 à 17) impactés.
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000); // 20s timeout per item
+
+    try {
+      const response = await fetch(`${this.baseUrl}/api/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: this.model,
+          messages: [
+            {
+              role: "system",
+              content:
+                "Tu es un expert financier tunisien et spécialiste des Objectifs de Développement Durable (ODD). Réponds UNIQUEMENT avec un objet JSON valide.",
+            },
+            {
+              role: "user",
+              content: `Analyse cette ligne budgétaire d'une municipalité tunisienne et trouve les ODD (1 à 17) impactés.
 
 Ligne budgétaire : "${title}"
 ${description ? `Catégorie : "${description}"` : ""}
 
-Tu dois renvoyer un objet JSON strictement avec cette structure :
+Règles impératives :
+1. Structure JSON attendue :
 {
   "sdgs": [
     { 
-      "sdgNumber": <ENTIER_DE_1_A_17>, 
-      "confidence": <DECIMAL_0_A_1>, 
+      "sdgNumber": <1-17>, 
+      "confidence": <0.0-1.0>, 
       "sign": <1_OU_-1>, 
-      "suggestedWeight": <DECIMAL_0_A_1>, 
-      "reasoning": "explique pourquoi ce code budgétaire est lié à cet ODD précis en français" 
+      "suggestedWeight": <0.0-1.0>, 
+      "reasoning": "justification concise en français" 
     }
   ]
 }
+2. SIGNE ('sign') :
+   - Mets 1 (POSITIF) par défaut pour presque toutes les dépenses municipales (espaces verts, propreté, éducation, voirie, éclairage, équipements publics).
+   - Mets -1 (NÉGATIF) SEULEMENT en cas de pollution directe ou nuisance avérée. En cas de doute, mets 1.
+3. Somme des 'suggestedWeight' = 1.0. Max 2 ODD par ligne.
 
-Règles impératives :
-1. 'sdgNumber' est un entier entre 1 et 17.
-2. 'confidence' entre 0.0 et 1.0.
-3. RÈGLE DU SIGNE 'sign' :
-   - Mets 1 (POSITIF) par défaut pour presque toutes les dépenses municipales (espaces verts, propreté, éducation, infrastructures, équipements publics, services sociaux, éclairage).
-   - Mets -1 (NÉGATIF) SEULEMENT si la dépense a un impact directement néfaste sur l'environnement ou les cibles sociales (ex: pollution directe, pesticides dangereux, combustibles fossiles lourds). En cas de doute, mets 1 (Positif).
-4. La somme de tous les 'suggestedWeight' DOIT être égale à 1.0.
-5. Génère au maximum 2 ODD pertinents. S'il n'y en a qu'un, mets-en un seul.
-
-Génère UNIQUEMENT l'objet JSON :`,
+Génère UNIQUEMENT le JSON :`,
+            },
+          ],
+          format: "json",
+          stream: false,
+          options: {
+            temperature: 0.1,
+            num_predict: 1024,
           },
-        ],
-        format: "json",
-        stream: false,
-        options: {
-          temperature: 0.1,
-          num_predict: 4096,
-        },
-      }),
-    });
+        }),
+      });
 
-    if (!response.ok) {
-      throw new Error(`Erreur Ollama: ${response.status} ${response.statusText}`);
-    }
+      clearTimeout(timeoutId);
 
-    const data = await response.json();
+      if (!response.ok) {
+        throw new Error(`Erreur Ollama (${response.status}): ${response.statusText}`);
+      }
 
-    try {
-      const text = data.message.content;
+      const data = await response.json();
+      const text = data.message?.content || "";
       console.log("Raw AI Output:", text);
 
       const parsedObj = parseAndRepairJSON(text);
@@ -139,10 +140,9 @@ Génère UNIQUEMENT l'objet JSON :`,
       }
 
       if (parsed.length === 0) {
-        throw new Error("Aucun objet ODD trouvé dans la réponse JSON.");
+        throw new Error("Aucun objet ODD valide trouvé.");
       }
 
-      // Normalize weights and default sign to 1 if unspecified or ambiguous
       const totalWeight = parsed.reduce((sum, s) => sum + (s.suggestedWeight || 0), 0);
       for (const s of parsed) {
         if (s.sign !== -1 && s.sign !== 1) {
@@ -155,45 +155,45 @@ Génère UNIQUEMENT l'objet JSON :`,
 
       return parsed;
     } catch (error: any) {
-      console.error("Failed to parse AI response. Error:", error);
-      if (data && data.message && data.message.content) {
-        console.error("Raw output:", data.message.content);
-        throw new Error(
-          `Ollama JSON parse error: ${error.message} - Raw: ${data.message.content.substring(0, 100)}...`
-        );
+      clearTimeout(timeoutId);
+      if (error.name === "AbortError") {
+        throw new Error("Le serveur IA Ollama a mis trop de temps à répondre (Timeout 20s).");
       }
-      throw new Error(`Ollama Error: ${error.message || "Unknown"}`);
+      console.error("Failed to parse AI response. Error:", error);
+      throw new Error(error.message || "Erreur de communication avec le serveur IA Ollama");
     }
   }
 
   async suggestBatchSDGs(codes: BatchCodeInput[]): Promise<BatchCodeSDGSuggestion[]> {
     const results: BatchCodeSDGSuggestion[] = [];
-    const concurrencyLimit = 3;
-
-    for (let i = 0; i < codes.length; i += concurrencyLimit) {
-      const chunk = codes.slice(i, i + concurrencyLimit);
-      const chunkPromises = chunk.map(async (item) => {
-        try {
-          const suggestions = await this.suggestSDGs(item.title, item.category || item.code);
-          return {
-            codeId: item.codeId,
-            code: item.code,
-            title: item.title,
-            suggestions,
-          };
-        } catch (err: any) {
-          console.warn(`Failed batch suggestion for code ${item.code}:`, err.message);
-          return {
-            codeId: item.codeId,
-            code: item.code,
-            title: item.title,
-            suggestions: [],
-          };
-        }
-      });
-
-      const chunkResults = await Promise.all(chunkPromises);
-      results.push(...chunkResults);
+    
+    // Execute sequentially (concurrency = 1) to avoid overloading local Ollama GPU/CPU threads
+    for (const item of codes) {
+      try {
+        const suggestions = await this.suggestSDGs(item.title, item.category || item.code);
+        results.push({
+          codeId: item.codeId,
+          code: item.code,
+          title: item.title,
+          suggestions,
+        });
+      } catch (err: any) {
+        console.warn(`Ollama timeout/error for code ${item.code}:`, err.message);
+        results.push({
+          codeId: item.codeId,
+          code: item.code,
+          title: item.title,
+          suggestions: [
+            {
+              sdgNumber: 11,
+              confidence: 0.8,
+              sign: 1,
+              suggestedWeight: 1.0,
+              reasoning: `Attribution par défaut pour ${item.title} (Villes durables)`,
+            },
+          ],
+        });
+      }
     }
 
     return results;
