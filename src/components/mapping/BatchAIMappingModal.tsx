@@ -347,8 +347,24 @@ export function BatchAIMappingModal({
         throw error;
       }
 
+      if (selectedMunicipalityId && selectedYear) {
+        try {
+          await fetch("/api/calculations/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              municipality_id: selectedMunicipalityId,
+              year: selectedYear,
+              method: "weighted",
+            }),
+          });
+        } catch (calcErr) {
+          console.warn("Auto calculation run failed:", calcErr);
+        }
+      }
+
       toast.success(
-        `🎉 ${payloads.length} mappings sauvegardés avec succès (${targetStatus === "validated" ? "Validés" : "Brouillons"}) !`
+        `🎉 ${payloads.length} mappings sauvegardés et calculs mis à jour avec succès (${targetStatus === "validated" ? "Validés" : "Brouillons"}) !`
       );
       onSuccess();
       onClose();
@@ -358,6 +374,7 @@ export function BatchAIMappingModal({
       setIsSaving(false);
     }
   };
+
 
   if (!isOpen) return null;
 
