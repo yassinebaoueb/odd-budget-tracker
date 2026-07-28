@@ -3,7 +3,9 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { AppLogo } from "@/components/ui/AppLogo";
 import { Eye, EyeOff, Mail, Lock, ArrowRight, CheckCircle } from "lucide-react";
+
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { useEffect } from "react";
@@ -103,17 +105,17 @@ export default function LoginPage() {
       >
         <div className="flex flex-col items-center justify-center text-center w-full max-w-md mx-auto">
 
-          {/* LOGO - Exactly like Register Page */}
+          {/* HERO LOGO - First Thing Shown */}
           <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.2 }}
-            whileHover={{ scale: 1.03 }}
-            className="relative inline-block mb-6"
+            initial={{ opacity: 0, scale: 0.8, y: -30 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+            whileHover={{ scale: 1.06 }}
+            className="relative flex justify-center items-center mb-10 cursor-pointer"
           >
-            <div className="absolute -inset-10 bg-blue-500/15 blur-3xl rounded-full pointer-events-none" />
-            <img src="/logo.png" alt="BUDGET" className="relative z-10 w-40 lg:w-52 h-auto object-contain drop-shadow-sm" />
+            <AppLogo size={180} showText={false} />
           </motion.div>
+
 
           {/* TEXT */}
           <motion.div

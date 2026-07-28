@@ -1551,6 +1551,146 @@ textarea.module-control {
   font-weight: 600;
 }
 
+/* ==========================================================================
+   PREMIUM DARK THEME OVERRIDES FOR SDG MAPPING & CARDS
+   ========================================================================== */
+[data-dashboard-theme="dark"] .mapping-sdg-sidebar,
+[data-dashboard-theme="dark"] .mapping-detail-panel,
+[data-dashboard-theme="dark"] .mapping-detail-header {
+  background: rgba(15, 23, 42, 0.75) !important;
+  border-color: rgba(51, 65, 85, 0.7) !important;
+  color: #f8fafc !important;
+}
+
+[data-dashboard-theme="dark"] .mapping-sdg-item {
+  background: rgba(30, 41, 59, 0.4) !important;
+  border-color: rgba(51, 65, 85, 0.4) !important;
+  color: #94a3b8 !important;
+}
+
+[data-dashboard-theme="dark"] .mapping-sdg-item:hover,
+[data-dashboard-theme="dark"] .mapping-sdg-item.active {
+  background: rgba(30, 41, 59, 0.9) !important;
+  border-color: #3b82f6 !important;
+  color: #ffffff !important;
+}
+
+[data-dashboard-theme="dark"] .mapping-sdg-item strong {
+  background: rgba(51, 65, 85, 0.8) !important;
+  color: #cbd5e1 !important;
+}
+
+[data-dashboard-theme="dark"] .mapping-sdg-item.active strong {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+[data-dashboard-theme="dark"] .mapping-mini-card {
+  background: rgba(15, 23, 42, 0.8) !important;
+  border-color: rgba(51, 65, 85, 0.8) !important;
+  color: #f8fafc !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-dashboard-theme="dark"] .mapping-mini-card:hover {
+  border-color: #3b82f6 !important;
+  box-shadow: 0 6px 16px rgba(59, 130, 246, 0.15) !important;
+}
+
+[data-dashboard-theme="dark"] .mapping-mini-main .table-main-text {
+  color: #f1f5f9 !important;
+}
+
+[data-dashboard-theme="dark"] .mapping-mini-main .table-sub-text,
+[data-dashboard-theme="dark"] .mapping-mini-note {
+  color: #94a3b8 !important;
+}
+
+[data-dashboard-theme="dark"] .mapping-detail-header h4 {
+  color: #ffffff !important;
+}
+
+[data-dashboard-theme="dark"] .mapping-selected-sdg {
+  background: rgba(30, 41, 59, 0.6) !important;
+  border-color: rgba(59, 130, 246, 0.4) !important;
+}
+
+[data-dashboard-theme="dark"] .mapping-selected-sdg h4 {
+  color: #ffffff !important;
+}
+
+[data-dashboard-theme="dark"] .mapping-filter-tabs {
+  background: rgba(15, 23, 42, 0.8) !important;
+  border-color: rgba(51, 65, 85, 0.6) !important;
+}
+
+[data-dashboard-theme="dark"] .mapping-preview-strip {
+  background: rgba(30, 41, 59, 0.5) !important;
+  border-color: rgba(59, 130, 246, 0.3) !important;
+}
+
+[data-dashboard-theme="dark"] .mapping-preview-strip span {
+  background: rgba(15, 23, 42, 0.9) !important;
+  color: #cbd5e1 !important;
+}
+
+/* ==========================================================================
+   GENERAL MODULE CARDS, FORMS & TABLES DARK THEME OVERRIDES
+   ========================================================================== */
+[data-dashboard-theme="dark"] .module-card,
+[data-dashboard-theme="dark"] .module-stat-card,
+[data-dashboard-theme="dark"] .module-hero,
+[data-dashboard-theme="dark"] .module-form-card {
+  background: rgba(15, 23, 42, 0.75) !important;
+  border-color: rgba(51, 65, 85, 0.7) !important;
+  color: #f8fafc !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-dashboard-theme="dark"] .module-hero-title,
+[data-dashboard-theme="dark"] .module-card-title,
+[data-dashboard-theme="dark"] .module-stat-value,
+[data-dashboard-theme="dark"] .table-main-text {
+  color: #ffffff !important;
+}
+
+[data-dashboard-theme="dark"] .module-control,
+[data-dashboard-theme="dark"] .module-input,
+[data-dashboard-theme="dark"] select.module-control,
+[data-dashboard-theme="dark"] input.module-control,
+[data-dashboard-theme="dark"] textarea.module-control {
+  background: rgba(30, 41, 59, 0.7) !important;
+  border-color: rgba(51, 65, 85, 0.8) !important;
+  color: #f8fafc !important;
+}
+
+[data-dashboard-theme="dark"] .module-control option {
+  background: #0f172a !important;
+  color: #f8fafc !important;
+}
+
+[data-dashboard-theme="dark"] .module-control:focus,
+[data-dashboard-theme="dark"] .module-input:focus {
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25) !important;
+}
+
+[data-dashboard-theme="dark"] .code-chip {
+  background: rgba(30, 41, 59, 0.9) !important;
+  color: #38bdf8 !important;
+  border: 1px solid rgba(56, 189, 248, 0.3) !important;
+}
+
+[data-dashboard-theme="dark"] .module-table th {
+  color: #94a3b8 !important;
+  background: rgba(15, 23, 42, 0.9) !important;
+}
+
+[data-dashboard-theme="dark"] .module-table td {
+  border-color: rgba(51, 65, 85, 0.5) !important;
+}
+
+
 .module-field-label {
   display: block;
   margin-bottom: 7px;
@@ -2082,36 +2222,80 @@ textarea.module-control {
   }
 
 }
-
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm 15mm 15mm 15mm;
+  }
+
+  html, body, main, div {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
   body {
-    background: #ffffff;
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-family: system-ui, -apple-system, sans-serif !important;
+  }
+
+  nav, aside, header, .reports-no-print, [data-dashboard-sidebar], [data-dashboard-header] {
+    display: none !important;
   }
 
   body * {
     visibility: hidden;
   }
 
-  .report-preview,
-  .report-preview * {
-    visibility: visible;
+  .report-print-area,
+  .report-print-area * {
+    visibility: visible !important;
   }
 
-  .report-preview {
-    position: absolute;
-    inset: 0;
-    border: 0;
-    box-shadow: none;
+  .report-print-area {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: visible !important;
   }
 
-  .report-document {
-    padding: 24px;
+  .report-print-area table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    color: #000000 !important;
+    page-break-inside: auto !important;
   }
 
-  .reports-no-print {
-    display: none;
+  .report-print-area tr {
+    page-break-inside: avoid !important;
+    page-break-after: auto !important;
+  }
+
+  .report-print-area th,
+  .report-print-area td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 8px 12px !important;
+    color: #000000 !important;
+    background: #ffffff !important;
+  }
+
+  .report-print-area th {
+    background: #f1f5f9 !important;
+    font-weight: bold !important;
+  }
+
+  .report-print-signatures {
+    page-break-inside: avoid !important;
   }
 }
+
 
 /* ═══════════════════════════════════════════════════════════
    SDG RADAR CHART

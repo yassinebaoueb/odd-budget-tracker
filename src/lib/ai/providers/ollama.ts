@@ -60,62 +60,71 @@ function getKeywordRuleSuggestions(title: string, category?: string | null): SDG
 
   if (text.includes("vert") || text.includes("jardin") || text.includes("parc") || text.includes("arbor") || text.includes("حدائق") || text.includes("مساحات خضراء")) {
     return [
-      { sdgNumber: 11, confidence: 0.95, sign: 1, suggestedWeight: 0.6, reasoning: "Aménagement d'espaces verts urbains durables" },
-      { sdgNumber: 15, confidence: 0.85, sign: 1, suggestedWeight: 0.4, reasoning: "Protection de la biodiversité terrestre locale" }
+      { sdgNumber: 11, confidence: 0.95, sign: 1, suggestedWeight: 0.6, reasoning: "Aménagement d'espaces verts et parcs urbains" },
+      { sdgNumber: 15, confidence: 0.85, sign: 1, suggestedWeight: 0.4, reasoning: "Protection de la biodiversité terrestre communale" }
     ];
   }
 
   if (text.includes("déchet") || text.includes("propreté") || text.includes("nettoy") || text.includes("ordure") || text.includes("نظافة") || text.includes("نفايات")) {
     return [
-      { sdgNumber: 11, confidence: 0.95, sign: 1, suggestedWeight: 0.6, reasoning: "Gestion et collecte des déchets municipaux" },
-      { sdgNumber: 12, confidence: 0.85, sign: 1, suggestedWeight: 0.4, reasoning: "Gestion écologique et réduction des déchets" }
+      { sdgNumber: 11, confidence: 0.95, sign: 1, suggestedWeight: 0.6, reasoning: "Collecte et gestion de la propreté urbaine" },
+      { sdgNumber: 12, confidence: 0.85, sign: 1, suggestedWeight: 0.4, reasoning: "Gestion écologique et réduction des déchets municipaux" }
     ];
   }
 
   if (text.includes("eau") || text.includes("assainiss") || text.includes("égout") || text.includes("drain") || text.includes("مياه") || text.includes("تطهير")) {
     return [
-      { sdgNumber: 6, confidence: 0.95, sign: 1, suggestedWeight: 1.0, reasoning: "Amélioration des réseaux d'eau et d'assainissement" }
+      { sdgNumber: 6, confidence: 0.95, sign: 1, suggestedWeight: 0.7, reasoning: "Amélioration de l'accès à l'eau potable et à l'assainissement" },
+      { sdgNumber: 11, confidence: 0.80, sign: 1, suggestedWeight: 0.3, reasoning: "Infrastructures d'hygiène publique urbaine" }
     ];
   }
 
   if (text.includes("éclairage") || text.includes("énergie") || text.includes("solaire") || text.includes("élec") || text.includes("تنوير") || text.includes("طاقة")) {
     return [
       { sdgNumber: 7, confidence: 0.95, sign: 1, suggestedWeight: 0.7, reasoning: "Modernisation de l'éclairage public et efficacité énergétique" },
-      { sdgNumber: 13, confidence: 0.80, sign: 1, suggestedWeight: 0.3, reasoning: "Réduction de l'empreinte carbone communale" }
+      { sdgNumber: 13, confidence: 0.80, sign: 1, suggestedWeight: 0.3, reasoning: "Réduction des émissions de carbone communales" }
     ];
   }
 
   if (text.includes("école") || text.includes("éducat") || text.includes("enseign") || text.includes("مدرسة") || text.includes("تعليم") || text.includes("ثقافة")) {
     return [
-      { sdgNumber: 4, confidence: 0.95, sign: 1, suggestedWeight: 0.7, reasoning: "Soutien aux infrastructures éducatives communales" },
-      { sdgNumber: 11, confidence: 0.80, sign: 1, suggestedWeight: 0.3, reasoning: "Équipements publics éducatifs durables" }
+      { sdgNumber: 4, confidence: 0.95, sign: 1, suggestedWeight: 0.7, reasoning: "Soutien aux infrastructures éducatives et culturelles" },
+      { sdgNumber: 10, confidence: 0.75, sign: 1, suggestedWeight: 0.3, reasoning: "Réduction des inégalités d'accès à l'éducation locale" }
     ];
   }
 
   if (text.includes("santé") || text.includes("dispens") || text.includes("médic") || text.includes("hygièn") || text.includes("صحة") || text.includes("مستوصف")) {
     return [
-      { sdgNumber: 3, confidence: 0.95, sign: 1, suggestedWeight: 1.0, reasoning: "Services et équipements de santé publique locale" }
+      { sdgNumber: 3, confidence: 0.95, sign: 1, suggestedWeight: 0.8, reasoning: "Services et dispensaires de santé publique municipaux" },
+      { sdgNumber: 11, confidence: 0.75, sign: 1, suggestedWeight: 0.2, reasoning: "Sécurité sanitaire et cadre de vie local" }
     ];
   }
 
   if (text.includes("voirie") || text.includes("route") || text.includes("trottoir") || text.includes("piste") || text.includes("طرقات") || text.includes("ارصفة") || text.includes("تعبيد")) {
     return [
-      { sdgNumber: 9, confidence: 0.90, sign: 1, suggestedWeight: 0.6, reasoning: "Infrastructures routières et voiries municipales" },
-      { sdgNumber: 11, confidence: 0.85, sign: 1, suggestedWeight: 0.4, reasoning: "Mobilité et accessibilité urbaine durable" }
+      { sdgNumber: 9, confidence: 0.90, sign: 1, suggestedWeight: 0.6, reasoning: "Infrastructures routières et désenclavement des zones" },
+      { sdgNumber: 11, confidence: 0.85, sign: 1, suggestedWeight: 0.4, reasoning: "Mobilité urbaine et accessibilité locale" }
     ];
   }
 
   if (text.includes("sport") || text.includes("stade") || text.includes("jeun") || text.includes("شباب") || text.includes("رياضة") || text.includes("ملعب")) {
     return [
-      { sdgNumber: 3, confidence: 0.90, sign: 1, suggestedWeight: 0.5, reasoning: "Promotion du bien-être par les infrastructures sportives" },
-      { sdgNumber: 11, confidence: 0.85, sign: 1, suggestedWeight: 0.5, reasoning: "Espaces publics communautaires et sportifs" }
+      { sdgNumber: 3, confidence: 0.90, sign: 1, suggestedWeight: 0.5, reasoning: "Promotion du bien-être et de la santé par le sport" },
+      { sdgNumber: 11, confidence: 0.85, sign: 1, suggestedWeight: 0.5, reasoning: "Aménagement d'équipements sportifs communautaires" }
     ];
   }
 
-  if (text.includes("taxe") || text.includes("impôt") || text.includes("recette") || text.includes("dette") || text.includes("مداخيل") || text.includes("ادارة") || text.includes("مالية")) {
+  if (text.includes("taxe") || text.includes("impôt") || text.includes("recette") || text.includes("dette") || text.includes("مداخيل") || text.includes("ادارة") || text.includes("مالية") || text.includes("أجور") || text.includes("مرتبات")) {
     return [
-      { sdgNumber: 16, confidence: 0.85, sign: 1, suggestedWeight: 0.7, reasoning: "Bonne gouvernance et gestion des finances locales" },
-      { sdgNumber: 17, confidence: 0.75, sign: 1, suggestedWeight: 0.3, reasoning: "Renforcement des moyens de mise en œuvre locaux" }
+      { sdgNumber: 16, confidence: 0.85, sign: 1, suggestedWeight: 0.6, reasoning: "Gestion transparente et gouvernance des institutions locales" },
+      { sdgNumber: 8, confidence: 0.80, sign: 1, suggestedWeight: 0.4, reasoning: "Soutien à l'emploi et administration communale" }
+    ];
+  }
+
+  if (text.includes("اجتماعي") || text.includes("مساعدة") || text.includes("عائلات") || text.includes("social") || text.includes("aide")) {
+    return [
+      { sdgNumber: 1, confidence: 0.90, sign: 1, suggestedWeight: 0.6, reasoning: "Aide sociale directe et lutte contre la pauvreté locale" },
+      { sdgNumber: 10, confidence: 0.85, sign: 1, suggestedWeight: 0.4, reasoning: "Réduction des inégalités sociales communales" }
     ];
   }
 
@@ -133,14 +142,13 @@ export class OllamaProvider implements AIProvider {
   }
 
   async suggestSDGs(title: string, description?: string): Promise<SDGSuggestion[]> {
-    // Try instant rule match first
     const ruleMatch = getKeywordRuleSuggestions(title, description);
     if (ruleMatch) {
       return ruleMatch;
     }
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000); // 12s timeout per item
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
 
     try {
       const response = await fetch(`${this.baseUrl}/api/chat`, {
@@ -178,7 +186,7 @@ Structure JSON attendue :
 }
 Règles :
 1. 'sign' = 1 (positif par défaut).
-2. Somme des 'suggestedWeight' = 1.0. Max 2 ODD.
+2. Somme des 'suggestedWeight' = 1.0. Propose 2 ODD pertinents distincts.
 
 Génère UNIQUEMENT le JSON :`,
             },
@@ -187,7 +195,7 @@ Génère UNIQUEMENT le JSON :`,
           stream: false,
           options: {
             temperature: 0.1,
-            num_predict: 512, // Ultra-fast token limit
+            num_predict: 512,
           },
         }),
       });
@@ -226,14 +234,21 @@ Génère UNIQUEMENT le JSON :`,
       return parsed;
     } catch (error: any) {
       clearTimeout(timeoutId);
-      // Fast fallback for unmatched items
+      // Balanced multi-SDG fallback for unmatched municipal administration lines
       return [
         {
           sdgNumber: 11,
-          confidence: 0.8,
+          confidence: 0.85,
           sign: 1,
-          suggestedWeight: 1.0,
-          reasoning: `Attribution pour la gestion municipale de ${title} (ODD 11 - Villes et communautés durables)`,
+          suggestedWeight: 0.5,
+          reasoning: `Infrastructures et cadre de vie municipal pour ${title}`,
+        },
+        {
+          sdgNumber: 16,
+          confidence: 0.80,
+          sign: 1,
+          suggestedWeight: 0.5,
+          reasoning: `Gouvernance et gestion des affaires publiques locales pour ${title}`,
         },
       ];
     }
@@ -241,7 +256,7 @@ Génère UNIQUEMENT le JSON :`,
 
   async suggestBatchSDGs(codes: BatchCodeInput[]): Promise<BatchCodeSDGSuggestion[]> {
     const results: BatchCodeSDGSuggestion[] = [];
-    const maxItems = Math.min(codes.length, 30); // Cap at 30 items max per batch request for instant response
+    const maxItems = Math.min(codes.length, 30);
 
     for (let i = 0; i < maxItems; i++) {
       const item = codes[i];

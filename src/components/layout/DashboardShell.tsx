@@ -2,7 +2,10 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { AppLogo } from "@/components/ui/AppLogo";
 import LanguageToggle from "@/components/LanguageToggle";
+
+
 import { NotificationBell } from "@/components/ui/NotificationBell";
 import {
   BarChart3,
@@ -172,20 +175,12 @@ export default function DashboardShell({
         >
           {/* Logo Area */}
           <div
-            className={`h-32 flex items-center justify-center border-b shrink-0 relative overflow-hidden ${
+            className={`h-32 flex items-center justify-center border-b shrink-0 relative py-3 ${
               isDark ? "border-[#2A3143]" : "border-slate-100"
             }`}
           >
-            {/* Enhanced blue glow effect - Updated to match login page blue #005596 vibe */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 bg-[#005596]/40 blur-3xl rounded-full pointer-events-none" />
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16 bg-[#005596]/30 blur-2xl rounded-full pointer-events-none" />
-            
-            <Link href="/admin" className="relative z-10 block transition-transform hover:scale-105">
-              <img 
-                src="/logo.png" 
-                alt="BUDGET Tracker" 
-                className={`h-16 md:h-20 w-auto object-contain drop-shadow-sm ${isDark ? "brightness-0 invert" : ""}`}
-              />
+            <Link href="/overview" className="flex items-center justify-center transition-transform hover:scale-105 px-2">
+              <AppLogo size={92} showText={false} />
             </Link>
           </div>
 

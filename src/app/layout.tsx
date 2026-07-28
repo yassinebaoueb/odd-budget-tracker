@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Toaster } from "sonner";
 import { I18nProvider } from "@/lib/i18n";
+import { PageTransitionOverlay } from "@/components/ui/PageTransitionOverlay";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ export default function RootLayout({
       </head>
       <body className="antialiased">
         <I18nProvider>
+          <PageTransitionOverlay />
           {children}
           <Toaster position="top-center" richColors />
         </I18nProvider>
@@ -31,3 +33,4 @@ export default function RootLayout({
     </html>
   );
 }
+

@@ -101,9 +101,10 @@ export default function CartographyPage() {
     const mappedCategories = new Set(allLinks.map(l => l.category));
     
     const categoryList = Array.from(categoryMap.entries())
-      .filter(([name]) => mappedCategories.has(name))
+      .filter(([name]) => mappedCategories.has(name) && name.toLowerCase() !== "bb" && name.toLowerCase() !== "test" && name.trim().length > 2)
       .map(([name, count]) => ({ id: name, name, totalCodes: count }))
       .sort((a, b) => b.totalCodes - a.totalCodes); // largest categories first
+
 
     return { categories: categoryList, links: allLinks };
   }, [budgetCodes, mappings]);
