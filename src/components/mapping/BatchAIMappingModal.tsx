@@ -309,24 +309,23 @@ export function BatchAIMappingModal({
       const payloadMap = new Map<string, any>();
 
       for (const prop of proposals) {
-        for (const sugg of prop.suggestions) {
-          const sdgObj = sdgs.find((s) => s.number === sugg.sdgNumber);
-          if (!sdgObj) continue;
+        const bestSuggestion = [...prop.suggestions].sort((a, b) => b.confidence - a.confidence)[0];
+        if (!bestSuggestion) continue;
 
-          const key = `${prop.codeId}_${sdgObj.id}`;
-          // Overwrite with the latest suggestion if key exists
-          payloadMap.set(key, {
-            budget_code_id: prop.codeId,
-            sdg_id: sdgObj.id,
-            sign: Number(sugg.sign),
-            weight: Number(sugg.suggestedWeight || 1.0),
-            justification:
-              sugg.reasoning || `Suggestion IA pour le code ${prop.code} (${prop.title})`,
-            status: targetStatus,
-            created_by: profileId,
-            updated_at: new Date().toISOString(),
-          });
-        }
+        const sdgObj = sdgs.find((s) => s.number === bestSuggestion.sdgNumber);
+        if (!sdgObj) continue;
+
+        payloadMap.set(prop.codeId, {
+          budget_code_id: prop.codeId,
+          sdg_id: sdgObj.id,
+          sign: Number(bestSuggestion.sign),
+          weight: Number(bestSuggestion.suggestedWeight || 1.0),
+          justification:
+            bestSuggestion.reasoning || `Suggestion IA pour le code ${prop.code} (${prop.title})`,
+          status: targetStatus,
+          created_by: profileId,
+          updated_at: new Date().toISOString(),
+        });
       }
 
 
@@ -338,9 +337,17 @@ export function BatchAIMappingModal({
         return;
       }
 
-      const { error } = await (supabase.from("budget_code_sdg_mapping") as any).upsert(payloads, {
-        onConflict: "budget_code_id,sdg_id",
-      });
+      const affectedCodeIds = Array.from(new Set(payloads.map((payload) => payload.budget_code_id)));
+      const { error: deleteError } = await supabase
+        .from("budget_code_sdg_mapping")
+        .delete()
+        .in("budget_code_id", affectedCodeIds);
+
+      if (deleteError) {
+        throw deleteError;
+      }
+
+      const { error } = await (supabase.from("budget_code_sdg_mapping") as any).insert(payloads);
 
 
       if (error) {
@@ -364,7 +371,7 @@ export function BatchAIMappingModal({
       }
 
       toast.success(
-        `🎉 ${payloads.length} mappings sauvegardés et calculs mis à jour avec succès (${targetStatus === "validated" ? "Validés" : "Brouillons"}) !`
+        `🎉 ${payloads.length} mapping(s) unique(s) sauvegardé(s) et calculs mis à jour avec succès (${targetStatus === "validated" ? "Validés" : "Brouillons"}) !`
       );
       onSuccess();
       onClose();
@@ -403,7 +410,7 @@ export function BatchAIMappingModal({
                 </span>
               </h2>
               <p className="text-xs text-slate-400">
-                Générez et validez automatiquement toutes les correspondances ODD pour les codes budgétaires.
+                Générez des propositions IA pour rattacher les codes budgétaires aux ODD pertinents.
               </p>
             </div>
           </div>
@@ -518,7 +525,7 @@ export function BatchAIMappingModal({
               </p>
 
               <p className="text-xs text-slate-500">
-                Calcul des poids, des impacts et des justifications selon les règles ODD.
+                Proposition d'ODD, coefficient du code, impact et justification.
               </p>
             </div>
           ) : proposals.length === 0 ? (
@@ -547,7 +554,7 @@ export function BatchAIMappingModal({
                     className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1 bg-blue-500/10 hover:bg-blue-500/20 px-2 py-1 rounded-lg transition"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Ajouter un ODD
+                    Ajouter un choix ODD
                   </button>
                 </div>
 
@@ -615,7 +622,7 @@ export function BatchAIMappingModal({
                             </label>
 
                             <label className="flex items-center gap-1 text-slate-300">
-                              Poids (Weight):
+                              Coefficient:
                               <input
                                 type="number"
                                 step="0.05"
@@ -695,7 +702,7 @@ export function BatchAIMappingModal({
               ) : (
                 <>
                   <CheckCircle2 className="w-4 h-4" />
-                  Valider et enregistrer tous les mappings ({proposals.length})
+                  Valider et enregistrer les mappings ({proposals.length})
                 </>
               )}
             </button>

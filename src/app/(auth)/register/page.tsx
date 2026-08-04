@@ -5,7 +5,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import {
   Eye, EyeOff, Mail, Lock, User, MapPin,
-  Globe, Landmark, ShieldCheck, CheckCircle, KeyRound
+  Globe, Landmark, ShieldCheck, CheckCircle, KeyRound,
+  Database, Target, BarChart3, Building2
 } from "lucide-react";
 import TermsModal from "@/components/TermsModal";
 import { createClient } from "@/lib/supabase/client";
@@ -394,23 +395,82 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="h-screen w-full bg-[#ecf4ff] text-slate-900 overflow-hidden flex flex-col lg:flex-row">
-      {/* LEFT SIDE */}
+    <div className="min-h-screen w-full bg-[#f4f8ff] text-slate-900">
+      <header className="border-b border-slate-200/70 bg-white/95 shadow-sm backdrop-blur">
+        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-5 lg:px-8">
+          <Link href="/" className="flex items-center gap-3">
+            <img src="/logo-main-transparent.png" alt="ODD Budget" className="h-14 w-14 object-contain" />
+            <div className="leading-tight">
+              <p className="text-2xl font-black text-[#005596]">ODD</p>
+              <p className="-mt-1 text-2xl font-black text-[#005596]">Budget</p>
+            </div>
+          </Link>
+          <nav className="hidden items-center gap-9 text-sm font-semibold text-slate-800 lg:flex">
+            <Link href="/" className="hover:text-[#005596]">Accueil</Link>
+            <Link href="/#fonctionnalites" className="hover:text-[#005596]">Fonctionnalites</Link>
+            <Link href="/#analyse" className="hover:text-[#005596]">Analyse</Link>
+            <Link href="/login" className="hover:text-[#005596]">Se connecter</Link>
+          </nav>
+          <Link href="/login" className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-[#005596] shadow-sm transition hover:bg-slate-50">
+            Se connecter
+          </Link>
+        </div>
+      </header>
+
+      <main className="relative overflow-hidden">
+        <img
+          src="/logo-watermark-transparent.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-28 bottom-10 w-[420px] select-none object-contain opacity-[0.035]"
+        />
+        <section className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-12 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.6, ease: "easeOut" }}
+            className="hidden lg:block"
+          >
+            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm">
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-red-600 text-[10px] text-white">TN</span>
+              Plateforme tunisienne
+            </div>
+            <h1 className="mt-7 text-5xl font-black leading-[1.04] text-slate-950">
+              <span className="text-[#005596]">ODD</span> Budget
+            </h1>
+            <p className="mt-5 max-w-2xl text-2xl font-bold leading-snug text-[#004b88]">
+              Analysez l'impact des budgets municipaux tunisiens sur les Objectifs de Developpement Durable.
+            </p>
+            <p className="mt-5 max-w-xl text-lg leading-8 text-slate-700">
+              Creez votre acces pour importer les donnees budgetaires, suivre les indicateurs ODD et accompagner les decisions locales.
+            </p>
+            <div className="mt-8 grid grid-cols-2 gap-4">
+              {[
+                { icon: Building2, label: "Municipalites tunisiennes" },
+                { icon: Target, label: "Agenda 2030" },
+                { icon: Database, label: "Donnees budgetaires" },
+                { icon: BarChart3, label: "Analyse intelligente" },
+              ].map(({ icon: Icon, label }) => (
+                <div key={label} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm">
+                  <Icon className="h-5 w-5 text-[#005596]" />
+                  <span>{label}</span>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+
+      {/* FORM CARD */}
       <motion.div
         initial={{ opacity: 0, x: -20 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.6, ease: "easeOut" }}
-        className="w-full lg:w-5/12 bg-[#ecf4ff] flex flex-col justify-center px-8 py-12 lg:px-20 xl:px-24 relative z-10 h-full"
+            className="relative z-10 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl shadow-blue-950/10 sm:p-8 lg:p-10"
       >
-        <div className="flex flex-col items-center justify-center text-center w-full max-w-md mx-auto">
-
-          <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.2 }} whileHover={{ scale: 1.03 }} className="relative inline-block mb-6">
-            <div className="absolute -inset-10 bg-blue-500/15 blur-3xl rounded-full pointer-events-none" />
-            <img src="/logo.png" alt="BUDGET" className="relative z-10 w-40 lg:w-52 h-auto object-contain drop-shadow-sm" />
-          </motion.div>
+        <div className="flex flex-col items-center justify-center text-center w-full max-w-2xl mx-auto">
 
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.3 }} className="mb-8">
             <h1 className="text-3xl font-bold text-slate-900">{t("auth.register.title")}</h1>
+            <div className="mx-auto mt-4 h-0.5 w-14 bg-red-600" />
             <p className="text-slate-500 mt-2">{t("auth.register.subtitle")}</p>
           </motion.div>
 
@@ -618,12 +678,7 @@ export default function RegisterPage() {
       </motion.div>
 
       {/* RIGHT SIDE (Updated to handle Step 4 / Verification) */}
-      <motion.div
-        initial={{ opacity: 0, x: 20 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.6, ease: "easeOut" }}
-        className="hidden lg:flex w-7/12 h-full bg-[#005596] flex-col justify-center overflow-hidden relative"
-      >
+      <div className="hidden">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-white/5 rounded-full blur-3xl" />
         <div className="absolute top-[10%] left-[10%] w-64 h-64 bg-white/10 rounded-full animate-pulse" />
         <div className="absolute bottom-[20%] right-[10%] w-48 h-48 bg-blue-400/20 rounded-full blur-2xl" />
@@ -650,7 +705,48 @@ export default function RegisterPage() {
             ))}
           </div>
         </div>
-      </motion.div>
+      </div>
+
+        </section>
+      </main>
+
+      <footer className="bg-[#005596] text-white">
+        <div className="mx-auto grid max-w-7xl gap-8 px-5 py-10 sm:grid-cols-2 lg:grid-cols-4 lg:px-8">
+          <div>
+            <div className="flex items-center gap-3">
+              <img src="/logo-main-transparent.png" alt="" className="h-12 w-12 object-contain" />
+              <div className="text-2xl font-black leading-tight">ODD<br />Budget</div>
+            </div>
+            <p className="mt-4 text-sm leading-6 text-blue-100">
+              Plateforme tunisienne d'analyse budgetaire municipale.
+            </p>
+          </div>
+          <div>
+            <h3 className="font-bold">Liens utiles</h3>
+            <div className="mt-4 space-y-2 text-sm text-blue-100">
+              <Link href="/" className="block hover:text-white">Accueil</Link>
+              <Link href="/login" className="block hover:text-white">Se connecter</Link>
+            </div>
+          </div>
+          <div>
+            <h3 className="font-bold">Ressources</h3>
+            <div className="mt-4 space-y-2 text-sm text-blue-100">
+              <p>Guides</p>
+              <p>Centre d'aide</p>
+            </div>
+          </div>
+          <div>
+            <h3 className="font-bold">Contact</h3>
+            <div className="mt-4 space-y-2 text-sm text-blue-100">
+              <p>contact@oddbudget.tn</p>
+              <p>+216 71 123 456</p>
+            </div>
+          </div>
+        </div>
+        <div className="border-t border-white/10 py-5 text-center text-sm text-blue-100">
+          © 2026 ODD Budget - Tunisie. Tous droits reserves.
+        </div>
+      </footer>
 
       <TermsModal isOpen={isTermsModalOpen} onClose={() => setIsTermsModalOpen(false)} />
     </div>

@@ -31,18 +31,15 @@ export function ExcelExportButton({ disabled }: ExcelExportButtonProps) {
         return;
       }
 
-      // Prepare the Excel worksheet data
+      // One budget code belongs to one SDG. The coefficient is edited at code level.
       const excelData = codes.map(c => ({
-        CODE_ID: c.id, // We keep the ID for safe import linking (can hide this column or just ignore it)
+        CODE_ID: c.id,
         CODE: c.code,
         LIBELLE: c.title_fr,
         CATEGORIE: c.category || "",
-        ODD_1: "",
-        COEFF_1: "",
-        ODD_2: "",
-        COEFF_2: "",
-        ODD_3: "",
-        COEFF_3: "",
+        ODD: "",
+        COEFF: "1",
+        SIGNE: "1",
         JUSTIFICATION: ""
       }));
 
@@ -54,12 +51,9 @@ export function ExcelExportButton({ disabled }: ExcelExportButtonProps) {
         { wch: 10 }, // CODE
         { wch: 60 }, // LIBELLE
         { wch: 20 }, // CATEGORIE
-        { wch: 8 },  // ODD_1
-        { wch: 10 }, // COEFF_1
-        { wch: 8 },  // ODD_2
-        { wch: 10 }, // COEFF_2
-        { wch: 8 },  // ODD_3
-        { wch: 10 }, // COEFF_3
+        { wch: 8 },  // ODD
+        { wch: 10 }, // COEFF
+        { wch: 8 },  // SIGNE
         { wch: 40 }, // JUSTIFICATION
       ];
       ws["!cols"] = colWidths;

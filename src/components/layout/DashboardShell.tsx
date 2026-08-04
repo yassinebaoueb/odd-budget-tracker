@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppLogo } from "@/components/ui/AppLogo";
 import LanguageToggle from "@/components/LanguageToggle";
@@ -23,7 +23,6 @@ import {
   Database,
   Cpu,
   PieChart,
-  ChevronRight,
   Search,
   Moon,
   Network,
@@ -31,7 +30,7 @@ import {
 } from "lucide-react";
 import { roleLabels, type AppRole } from "@/lib/roles";
 import { useI18n } from "@/lib/i18n";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 
 type DashboardShellProps = {
   active:
@@ -127,7 +126,6 @@ export default function DashboardShell({
   const pageTitle = t(`pages.${active}.title`, title);
   const pageSubtitle = t(`pages.${active}.subtitle`, subtitle);
 
-  const [hoveredCategory, setHoveredCategory] = useState<CategoryId | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const isDark = theme === "dark";
 
@@ -146,25 +144,16 @@ export default function DashboardShell({
     });
   };
 
-  // Unique categories for the primary sidebar
-  const uniqueCategories = useMemo(() => {
-    const cats = new Set(navItems.map(item => item.category));
-    return Array.from(cats);
-  }, [navItems]);
-
   return (
     <div
       data-dashboard-theme={theme}
+      data-dashboard-active={active}
       className={`h-screen w-full flex overflow-hidden font-sans transition-colors ${
         isDark ? "bg-[#111827] text-slate-100" : "bg-[#f8fafc] text-slate-900"
       }`}
     >
       
-      {/* 1. SIDEBAR CONTAINER (Handles MouseLeave to close flyout) */}
-      <div 
-        className="relative flex h-full z-40"
-        onMouseLeave={() => setHoveredCategory(null)}
-      >
+      <div className="relative flex h-full z-40">
         {/* PRIMARY SIDEBAR (DARK) */}
         <aside
           className={`w-20 md:w-64 h-full flex flex-col transition-all duration-300 relative z-40 border-r shadow-xl ${
@@ -190,92 +179,36 @@ export default function DashboardShell({
               <p className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? "text-slate-500" : "text-slate-400"}`}>{t("nav.modules")}</p>
             </div>
             <nav className="space-y-1.5 px-3 md:px-4">
-              {uniqueCategories.map((catKey) => {
-                const meta = categoriesMeta[catKey];
-                const Icon = meta.icon;
-                const categoryLabel = t(categoryTranslationKeys[catKey], meta.label);
-                const isActiveCategory = activeCategory === catKey;
-                const isHovered = hoveredCategory === catKey;
-                
-                const firstItemInCategory = navItems.find(i => i.category === catKey);
-                if (!firstItemInCategory) return null;
-
-                // Items to show in the popup
-                const categoryItems = navItems.filter(i => i.category === catKey);
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = item.key === active;
 
                 return (
-                  <div 
-                    key={catKey}
-                    onMouseEnter={() => setHoveredCategory(catKey)}
-                    className="relative group cursor-pointer"
+                  <Link
+                    key={item.key}
+                    href={item.href}
+                    title={t(`nav.${item.key}`, item.label)}
+                    className={`dashboard-nav-link ${isActive ? "dashboard-nav-link-active" : ""} flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200 relative ${
+                      isActive
+                        ? isDark
+                          ? "bg-[#2A3143] text-white shadow-inner"
+                          : "bg-blue-50 text-[#005596] shadow-sm"
+                        : isDark
+                          ? "hover:bg-[#2A3143]/40 hover:text-slate-100"
+                          : "hover:bg-slate-50 hover:text-slate-900"
+                    }`}
                   >
-                    <Link
-                      href={firstItemInCategory.href}
-                      onClick={() => setHoveredCategory(null)}
-                      className={`flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200 relative z-10 ${
-                        isActiveCategory
-                          ? isDark
-                            ? "bg-[#2A3143] text-white shadow-inner"
-                            : "bg-blue-50 text-[#005596] shadow-sm"
-                          : isDark
-                            ? "hover:bg-[#2A3143]/40 hover:text-slate-100"
-                            : "hover:bg-slate-50 hover:text-slate-900"
-                      }`}
-                    >
-                      <Icon className={`w-5 h-5 shrink-0 transition-transform duration-300 ${isHovered ? 'scale-110 text-[#005596]' : ''}`} />
-                      <span className="hidden md:block text-sm font-medium">{categoryLabel}</span>
-                      {isActiveCategory && (
-                        <motion.div 
-                          layoutId="primary-active"
-                          className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#005596] rounded-r-full shadow-[0_0_10px_rgba(0,85,150,0.35)]"
-                        />
-                      )}
-                    </Link>
-
-                    {/* CREATIVE PRO FLOATING MENU */}
-                    <AnimatePresence>
-                      {isHovered && categoryItems.length > 0 && (
-                        <motion.div
-                          initial={{ opacity: 0, x: -10, scale: 0.95, filter: 'blur(4px)' }}
-                          animate={{ opacity: 1, x: 0, scale: 1, filter: 'blur(0px)' }}
-                          exit={{ opacity: 0, x: -10, scale: 0.95, filter: 'blur(4px)' }}
-                          transition={{ duration: 0.2, type: "spring", stiffness: 300, damping: 25 }}
-                          className="absolute left-full top-0 ml-4 w-56 bg-white/95 backdrop-blur-xl border border-slate-200/60 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.15)] rounded-2xl overflow-hidden z-50 p-2 hidden md:block"
-                        >
-                          <div className="px-3 pb-2 pt-1 mb-2 border-b border-slate-100/80">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{categoryLabel}</span>
-                          </div>
-                          
-                          <div className="flex flex-col gap-1">
-                            {categoryItems.map((item, index) => {
-                              const isActive = item.key === active;
-                              return (
-                                <motion.div
-                                  key={item.key}
-                                  initial={{ opacity: 0, x: -10 }}
-                                  animate={{ opacity: 1, x: 0 }}
-                                  transition={{ duration: 0.2, delay: index * 0.04 }}
-                                >
-                                  <Link
-                                    href={item.href}
-                                    onClick={() => setHoveredCategory(null)}
-                                    className={`flex items-center justify-between px-3 py-2.5 rounded-xl transition-all duration-200 text-sm font-medium ${
-                                      isActive
-                                        ? "bg-blue-50 text-[#005596] shadow-sm"
-                                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                                    }`}
-                                  >
-                                    <span className="truncate">{t(`nav.${item.key}`, item.label)}</span>
-                                    {isActive && <ChevronRight className="w-3.5 h-3.5 opacity-50 text-[#005596]" />}
-                                  </Link>
-                                </motion.div>
-                              );
-                            })}
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
+                    <Icon className="w-5 h-5 shrink-0" />
+                    <span className="hidden md:block text-sm font-medium truncate">
+                      {t(`nav.${item.key}`, item.label)}
+                    </span>
+                    {isActive && (
+                      <motion.div
+                        layoutId="primary-active"
+                        className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#005596] rounded-r-full shadow-[0_0_10px_rgba(0,85,150,0.35)]"
+                      />
+                    )}
+                  </Link>
                 );
               })}
             </nav>
@@ -302,9 +235,17 @@ export default function DashboardShell({
 
       {/* 3. MAIN CONTENT AREA */}
       <main className={`flex-1 flex flex-col h-full relative min-w-0 z-10 transition-colors ${isDark ? "bg-[#111827]" : "bg-[#f8fafc]"}`}>
+        <img
+          src="/logo-watermark-transparent.png"
+          alt=""
+          aria-hidden="true"
+          className={`pointer-events-none absolute right-8 bottom-8 w-[360px] max-w-[45vw] select-none object-contain ${
+            isDark ? "opacity-[0.045] invert" : "opacity-[0.05]"
+          }`}
+        />
         
         {/* Top Header */}
-        <header className={`h-16 flex items-center justify-between px-8 border-b shrink-0 transition-colors ${isDark ? "bg-[#172033] border-[#273248]" : "bg-white border-slate-200"}`}>
+        <header className={`relative z-10 h-16 flex items-center justify-between px-8 border-b shrink-0 transition-colors ${isDark ? "bg-[#172033] border-[#273248]" : "bg-white border-slate-200"}`}>
           <div className={`flex items-center gap-2 text-sm ${isDark ? "text-slate-400" : "text-slate-500"}`}>
             <span className="hidden md:inline">{activeCategoryLabel}</span>
             <span className={`hidden md:inline ${isDark ? "text-slate-600" : "text-slate-300"}`}>/</span>
@@ -347,7 +288,7 @@ export default function DashboardShell({
         </header>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-4 md:p-8">
+        <div className="relative z-10 flex-1 overflow-y-auto p-4 md:p-8">
           <div className="max-w-7xl mx-auto space-y-6">
             {/* Page Header Area */}
             <div className="mb-6">

@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
 
     const { data: profile } = await supabase
       .from("user_profiles")
-      .select("role")
+      .select("id, role")
       .eq("user_id", user.id)
       .single();
 
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
     const sdgMap = new Map<number, number>();
     sdgs.forEach(s => sdgMap.set(s.number, s.id));
 
-    // 2. Prepare the rows for insertion
+    // 2. Prepare one row per budget code. Import overwrites previous mappings for the affected codes.
     const rowsToInsert = [];
     const budgetCodeIdsToClean = new Set<string>();
 
@@ -49,10 +49,10 @@ export async function POST(request: NextRequest) {
         budget_code_id: m.budget_code_id,
         sdg_id: sdg_id,
         weight: m.weight,
-        sign: m.sign || "1",
+        sign: Number(m.sign) === -1 ? -1 : 1,
         justification: m.justification || "Importé via Excel",
-        status: "suggested", // Keep it as suggested so humans can validate it
-        created_by: user.id
+        status: (profile as any).role === "admin" ? "validated" : "draft",
+        created_by: (profile as any).id
       });
     }
 
@@ -60,11 +60,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No valid mappings could be mapped to SDGs" }, { status: 400 });
     }
 
-    // 3. Optional: Clean existing "suggested" mappings for these codes so we don't duplicate them
-    // It's safer to just delete all existing mappings for these codes if they are being re-imported, 
-    // or just the suggested ones. We'll delete existing ones for these specific codes to prevent conflicts.
-    // The user's question: "Que faire si un mapping existe déjà ?" 
-    // Usually, bulk import implies overwriting. We will delete all existing mappings for the affected codes.
+    // 3. Clean existing mappings for imported codes so the Excel file becomes the new reference for those rows.
     
     const affectedCodes = Array.from(budgetCodeIdsToClean);
     const { error: deleteError } = await supabase

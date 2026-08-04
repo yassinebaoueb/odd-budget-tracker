@@ -15,7 +15,7 @@ export function AppLogo({
   className = "",
   size = 140,
   showText = false,
-  animateLoop = true,
+  animateLoop = false,
 }: AppLogoProps) {
   return (
     <div className={`flex flex-col items-center justify-center text-center font-sans select-none ${className}`}>
@@ -36,7 +36,7 @@ export function AppLogo({
         whileHover={{ scale: 1.08 }}
       >
         <Image
-          src="/logo.png"
+          src="/logo-main-transparent.png"
           alt="ODD Budget Logo"
           width={size * 2}
           height={size * 2}

@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { AppLogo } from "@/components/ui/AppLogo";
-import { Eye, EyeOff, Mail, Lock, ArrowRight, CheckCircle } from "lucide-react";
+import { Eye, EyeOff, Mail, Lock, ArrowRight } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
@@ -94,7 +94,13 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="h-screen w-full bg-[#ecf4ff] text-slate-900 overflow-hidden flex flex-col lg:flex-row">
+    <div className="relative h-screen w-full bg-[#ecf4ff] text-slate-900 overflow-hidden flex flex-col lg:flex-row">
+      <img
+        src="/logo-watermark.png"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none absolute right-8 top-1/2 hidden w-[520px] max-w-[46vw] -translate-y-1/2 select-none object-contain opacity-[0.055] lg:block"
+      />
 
       {/* LEFT SIDE: Login Form */}
       <motion.div
@@ -113,7 +119,7 @@ export default function LoginPage() {
             whileHover={{ scale: 1.06 }}
             className="relative flex justify-center items-center mb-10 cursor-pointer"
           >
-            <AppLogo size={180} showText={false} />
+            <AppLogo size={136} showText={false} />
           </motion.div>
 
 
@@ -258,53 +264,20 @@ export default function LoginPage() {
         </div>
       </motion.div>
 
-      {/* RIGHT SIDE: Pure Solid Blue Block - EXACT MATCH TO REGISTER */}
+      {/* RIGHT SIDE: Clean brand panel */}
       <motion.div
         initial={{ opacity: 0, x: 20 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.6, ease: "easeOut" }}
         className="hidden lg:flex w-7/12 h-full bg-[#005596] flex-col justify-center overflow-hidden relative"
       >
-        {/* Decorative Floating Abstract Shapes */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-white/5 rounded-full blur-3xl" />
-        <div className="absolute top-[10%] left-[10%] w-64 h-64 bg-white/10 rounded-full animate-pulse" />
-        <div className="absolute bottom-[20%] right-[10%] w-48 h-48 bg-blue-400/20 rounded-full blur-2xl" />
-
-        <div className="relative z-10 text-white max-w-md mx-auto text-center space-y-8 px-8">
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.4 }}
-            className="w-24 h-24 bg-white/10 rounded-3xl flex items-center justify-center mx-auto backdrop-blur-sm border border-white/20 shadow-xl"
-          >
-            <CheckCircle className="w-12 h-12 text-white" />
-          </motion.div>
-
-          <motion.h2
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.6 }}
-            className="text-3xl font-bold leading-tight"
-          >
-            {t("auth.login.panelTitle")}
-          </motion.h2>
-          <motion.p
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.8 }}
-            className="text-blue-100 text-base leading-relaxed opacity-90"
-          >
-            {t("auth.login.panelText")}
-          </motion.p>
-
-          {/* Carousel Dots - Exact Match */}
-          <div className="flex justify-center gap-2 mt-4">
-            <div className="w-2 h-2 rounded-full bg-white/80"></div>
-            <div className="w-2 h-2 rounded-full bg-white/30"></div>
-            <div className="w-2 h-2 rounded-full bg-white/30"></div>
-          </div>
-        </div>
+        <div className="absolute inset-0 bg-[#005596]" />
+        <img
+          src="/logo-watermark-transparent.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 w-[520px] max-w-[52vw] -translate-x-1/2 -translate-y-1/2 select-none object-contain opacity-[0.09] brightness-0 invert"
+        />
       </motion.div>
     </div>
   );

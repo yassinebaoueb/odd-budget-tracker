@@ -544,7 +544,7 @@ export default function SdgMappingPage() {
             <p className="module-stat-label">Moteur ODD</p>
             <h2 className="module-hero-title">Regles de contribution budgetaire</h2>
             <p className="module-hero-text">
-              Chaque code budgetaire peut alimenter un ou plusieurs ODD. Le signe indique si la ligne contribue positivement ou negativement.
+              Selectionnez un ODD, puis associez-lui plusieurs codes budgetaires avec un coefficient, un signe et une justification.
             </p>
             <div className="flex flex-wrap items-center gap-3 mt-4">
               <ExcelExportButton disabled={!canEdit} />
@@ -670,7 +670,7 @@ export default function SdgMappingPage() {
           )}
           <div className="module-field">
             <div className="mapping-picker-head">
-              <span>Selection multiple des codes budgetaires</span>
+              <span>Codes budgetaires a associer a cet ODD</span>
               <div className="mapping-picker-actions">
                 <button type="button" onClick={selectVisibleCodes} disabled={!canEdit || Boolean(editingId) || !formData.sdgId}>
                   Tout selectionner

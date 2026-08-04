@@ -51,7 +51,13 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="h-screen w-full bg-[#ecf4ff] text-slate-900 overflow-hidden flex flex-col lg:flex-row">
+    <div className="relative h-screen w-full bg-[#ecf4ff] text-slate-900 overflow-hidden flex flex-col lg:flex-row">
+      <img
+        src="/logo-watermark.png"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none absolute right-8 top-1/2 hidden w-[520px] max-w-[46vw] -translate-y-1/2 select-none object-contain opacity-[0.055] lg:block"
+      />
 
       {/* LEFT SIDE: Form */}
       <motion.div
@@ -71,7 +77,7 @@ export default function ForgotPasswordPage() {
             className="relative inline-block mb-6"
           >
             <div className="absolute -inset-10 bg-blue-500/15 blur-3xl rounded-full pointer-events-none" />
-            <img src="/logo.png" alt="BUDGET" className="relative z-10 w-40 lg:w-52 h-auto object-contain drop-shadow-sm" />
+            <img src="/logo-main-transparent.png" alt="BUDGET" className="relative z-10 w-28 lg:w-36 h-auto object-contain drop-shadow-sm" />
           </motion.div>
 
           {/* TITLE */}
@@ -186,6 +192,12 @@ export default function ForgotPasswordPage() {
         transition={{ duration: 0.6, ease: "easeOut" }}
         className="hidden lg:flex w-7/12 h-full bg-[#005596] flex-col justify-center overflow-hidden relative"
       >
+        <img
+          src="/logo-watermark-transparent.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute right-10 top-1/2 w-[520px] max-w-[54vw] -translate-y-1/2 select-none object-contain opacity-[0.13] brightness-0 invert"
+        />
         {/* Decorative shapes */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-white/5 rounded-full blur-3xl" />
         <div className="absolute top-[10%] left-[10%] w-64 h-64 bg-white/10 rounded-full animate-pulse" />

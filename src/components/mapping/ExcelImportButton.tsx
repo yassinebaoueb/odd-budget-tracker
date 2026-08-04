@@ -26,36 +26,35 @@ export function ExcelImportButton({ onImportComplete, disabled }: ExcelImportBut
       const worksheet = workbook.Sheets[workbook.SheetNames[0]];
       const jsonData = XLSX.utils.sheet_to_json(worksheet) as any[];
 
-      // Parse and format the data
+      // Parse one mapping per budget code. The coefficient belongs to the code.
       const mappingsToInsert: any[] = [];
       let errors = 0;
 
       for (const row of jsonData) {
         if (!row.CODE_ID) continue; // Skip if missing vital info
 
-        // Check for up to 3 ODD mappings per row as defined in our template
-        for (let i = 1; i <= 3; i++) {
-          const oddStr = row[`ODD_${i}`];
-          const coeffStr = row[`COEFF_${i}`];
-          const justif = row[`JUSTIFICATION`] || "";
+        const oddStr = row.ODD ?? row.ODD_1;
+        const coeffStr = row.COEFF ?? row.COEFF_1;
+        const signStr = row.SIGNE ?? "1";
+        const justif = row.JUSTIFICATION || "";
 
-          if (oddStr) {
-            const sdg_number = Number(oddStr);
-            const weight = Number(coeffStr) || 1.0; // Default to 1 if not provided but ODD is provided
+        if (oddStr) {
+          const sdg_number = Number(oddStr);
+          const weight = Number(coeffStr) || 1.0;
+          const sign = String(signStr) === "-1" ? "-1" : "1";
 
-            if (isNaN(sdg_number) || sdg_number < 1 || sdg_number > 17) {
-              errors++;
-              continue; // Skip invalid ODD number
-            }
-
-            mappingsToInsert.push({
-              budget_code_id: row.CODE_ID,
-              sdg_number,
-              weight,
-              justification: justif,
-              sign: "1" // Positif by default for bulk import, can be adjusted if needed
-            });
+          if (isNaN(sdg_number) || sdg_number < 1 || sdg_number > 17 || weight <= 0 || weight > 1) {
+            errors++;
+            continue;
           }
+
+          mappingsToInsert.push({
+            budget_code_id: row.CODE_ID,
+            sdg_number,
+            weight,
+            justification: justif,
+            sign,
+          });
         }
       }
 
@@ -85,8 +84,8 @@ export function ExcelImportButton({ onImportComplete, disabled }: ExcelImportBut
         throw new Error(result.error || "Erreur lors de l'import");
       }
 
-      toast.success(`${result.inserted} mapping(s) importé(s) avec succès !`, {
-        description: "Ils sont enregistrés avec le statut 'Proposé'.",
+      toast.success(`${result.inserted} mapping(s) importe(s) avec succes !`, {
+        description: "Un seul ODD est conserve par code budgetaire.",
       });
 
       onImportComplete(); // Refresh the parent page
