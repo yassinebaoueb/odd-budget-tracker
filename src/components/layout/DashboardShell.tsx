@@ -47,8 +47,8 @@ type DashboardShellProps = {
     | "results"
     | "reports"
     | "cartographie";
-  title: string;
-  subtitle: string;
+  title?: string;
+  subtitle?: string;
   badge?: string;
   role?: AppRole;
   children: React.ReactNode;
@@ -57,7 +57,7 @@ type DashboardShellProps = {
 // Define the Category structure
 type CategoryId = "home" | "data" | "engine" | "analytics";
 
-const categoriesMeta: Record<CategoryId, { label: string; icon: React.ElementType }> = {
+const categoriesMeta: Record<CategoryId, { label: string; icon: React.ComponentType<{ className?: string }> }> = {
   home: { label: "Accueil", icon: Home },
   data: { label: "Données", icon: Database },
   engine: { label: "Moteur ODD", icon: Cpu },
@@ -109,8 +109,8 @@ const navItemsByRole = {
 
 export default function DashboardShell({
   active,
-  title,
-  subtitle,
+  title = "",
+  subtitle = "",
   badge,
   role = "analyst",
   children,
@@ -143,6 +143,7 @@ export default function DashboardShell({
       return next;
     });
   };
+
 
   return (
     <div

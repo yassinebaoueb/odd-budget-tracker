@@ -6,7 +6,7 @@ const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 const supabase = createClient(supabaseUrl, supabaseKey)
 
 async function run() {
-  const { data: authData, error: authErr } = await supabase.auth.signInWithPassword({
+  const { data: authData } = await supabase.auth.signInWithPassword({
     email: 'analyste@test.com',
     password: 'OddTracker_2026!'
   })

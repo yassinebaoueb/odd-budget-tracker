@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { AppRole } from "@/lib/roles";
+import type { UserProfile } from "@/types/database";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     const supabase = await createClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -17,7 +19,7 @@ export async function GET(request: NextRequest) {
       .eq("user_id", user.id)
       .single();
 
-    if (!profile || profile.role !== "admin") {
+    if (!profile || (profile as { role: AppRole }).role !== "admin") {
       return NextResponse.json({ error: "Forbidden: Admin access required" }, { status: 403 });
     }
 
@@ -40,9 +42,11 @@ export async function GET(request: NextRequest) {
       throw new Error(`Failed to fetch profiles: ${profilesError.message}`);
     }
 
+    const typedProfiles = profilesData as unknown as UserProfile[] | null;
+
     // Merge them
     const mergedUsers = authData.users.map((u) => {
-      const p = profilesData?.find((prof) => prof.user_id === u.id);
+      const p = typedProfiles?.find((prof) => prof.user_id === u.id);
       return {
         id: u.id,
         email: u.email,
@@ -80,7 +84,7 @@ export async function PATCH(request: NextRequest) {
       .eq("user_id", user.id)
       .single();
 
-    if (!profile || profile.role !== "admin") {
+    if (!profile || (profile as { role: AppRole }).role !== "admin") {
       return NextResponse.json({ error: "Forbidden: Admin access required" }, { status: 403 });
     }
 
@@ -91,7 +95,8 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Missing userId or newRole" }, { status: 400 });
     }
 
-    if (!["admin", "analyst", "decideur", "reader"].includes(newRole)) {
+    const validRoles: AppRole[] = ["admin", "analyst", "decision_maker", "reader"];
+    if (!validRoles.includes(newRole as AppRole)) {
       return NextResponse.json({ error: "Invalid role" }, { status: 400 });
     }
 
@@ -101,9 +106,8 @@ export async function PATCH(request: NextRequest) {
     }
 
     const adminClient = createAdminClient();
-    const { error: updateError } = await adminClient
-      .from("user_profiles")
-      .update({ role: newRole })
+    const { error: updateError } = await (adminClient.from("user_profiles") as any)
+      .update({ role: newRole as AppRole })
       .eq("user_id", userId);
 
     if (updateError) {

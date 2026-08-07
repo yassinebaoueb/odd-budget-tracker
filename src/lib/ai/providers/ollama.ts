@@ -232,7 +232,7 @@ Génère UNIQUEMENT le JSON :`,
       }
 
       return parsed;
-    } catch (error: any) {
+    } catch {
       clearTimeout(timeoutId);
       // Balanced multi-SDG fallback for unmatched municipal administration lines
       return [

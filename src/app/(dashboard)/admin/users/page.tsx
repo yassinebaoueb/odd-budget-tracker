@@ -98,7 +98,7 @@ export default function AdminUsersPage() {
 
   if (!isAdmin) {
     return (
-      <DashboardShell active="admin-users">
+      <DashboardShell active="admin-users" title="Gestion des Utilisateurs" subtitle="Accès réservé aux administrateurs">
         <PageTransition>
           <div className="flex flex-col items-center justify-center h-[60vh] text-center">
             <Shield className="w-16 h-16 text-red-500 mb-4 opacity-80" />
@@ -113,7 +113,7 @@ export default function AdminUsersPage() {
   }
 
   return (
-    <DashboardShell active="admin-users">
+    <DashboardShell active="admin-users" title="Gestion des Utilisateurs" subtitle="Gérez les accès et les rôles de tous les inscrits sur la plateforme">
       <PageTransition>
         <div className="max-w-6xl mx-auto space-y-8">
           {/* Header */}

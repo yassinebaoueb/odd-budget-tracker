@@ -33,12 +33,16 @@ html {
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);
-  font-family: 'Inter', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
+.font-heading {
+  font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+}
+
 html[dir="rtl"] body {
-  font-family: 'Inter', 'Segoe UI', Tahoma, Arial, sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', Tahoma, Arial, sans-serif;
 }
 
 html[dir="rtl"] .module-table th,

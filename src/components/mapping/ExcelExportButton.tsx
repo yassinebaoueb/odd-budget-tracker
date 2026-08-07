@@ -6,6 +6,8 @@ import { Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 
+import { BudgetCode } from "@/types/database";
+
 interface ExcelExportButtonProps {
   disabled?: boolean;
 }
@@ -21,19 +23,20 @@ export function ExcelExportButton({ disabled }: ExcelExportButtonProps) {
       // Fetch all active budget codes
       const { data: codes, error } = await supabase
         .from("budget_codes")
-        .select("id, code, title_fr, category")
+        .select("*")
         .eq("is_active", true)
         .order("code", { ascending: true });
 
       if (error) throw error;
-      if (!codes || codes.length === 0) {
+      const typedCodes = codes as unknown as BudgetCode[] | null;
+      if (!typedCodes || typedCodes.length === 0) {
         toast.error("Aucun code budgétaire trouvé.");
         return;
       }
 
-      // One budget code belongs to one SDG. The coefficient is edited at code level.
-      const excelData = codes.map(c => ({
-        CODE_ID: c.id,
+      // Prepare the Excel worksheet data
+      const excelData = typedCodes.map(c => ({
+        CODE_ID: c.id, // We keep the ID for safe import linking (can hide this column or just ignore it)
         CODE: c.code,
         LIBELLE: c.title_fr,
         CATEGORIE: c.category || "",

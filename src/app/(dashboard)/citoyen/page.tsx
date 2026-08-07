@@ -1372,7 +1372,7 @@ function CitizenMetric({
   value,
   hint,
 }: {
-  icon?: React.ElementType;
+  icon?: React.ComponentType<{ className?: string }>;
   label: string;
   value: string;
   hint?: string;

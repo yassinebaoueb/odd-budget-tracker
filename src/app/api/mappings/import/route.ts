@@ -30,13 +30,21 @@ export async function POST(request: NextRequest) {
 
     // 1. Get all SDGs to map sdg_number to sdg_id
     const { data: sdgs, error: sdgError } = await supabase.from("sdgs").select("id, number");
-    if (sdgError) throw sdgError;
+    if (sdgError || !sdgs) throw sdgError || new Error("Failed to fetch SDGs");
 
     const sdgMap = new Map<number, number>();
-    sdgs.forEach(s => sdgMap.set(s.number, s.id));
+    (sdgs as Array<{ id: number; number: number }>).forEach((s) => sdgMap.set(s.number, s.id));
 
-    // 2. Prepare one row per budget code. Import overwrites previous mappings for the affected codes.
-    const rowsToInsert = [];
+    // 2. Prepare the rows for insertion
+    const rowsToInsert: Array<{
+      budget_code_id: string;
+      sdg_id: number;
+      weight: number;
+      sign: 1 | -1;
+      justification: string;
+      status: string;
+      created_by: string;
+    }> = [];
     const budgetCodeIdsToClean = new Set<string>();
 
     for (const m of mappings) {
@@ -45,14 +53,15 @@ export async function POST(request: NextRequest) {
 
       budgetCodeIdsToClean.add(m.budget_code_id);
       
+      const parsedSign: 1 | -1 = Number(m.sign) === -1 ? -1 : 1;
       rowsToInsert.push({
         budget_code_id: m.budget_code_id,
         sdg_id: sdg_id,
-        weight: m.weight,
-        sign: Number(m.sign) === -1 ? -1 : 1,
+        weight: typeof m.weight === "number" ? m.weight : 1.0,
+        sign: parsedSign,
         justification: m.justification || "Importé via Excel",
         status: (profile as any).role === "admin" ? "validated" : "draft",
-        created_by: (profile as any).id
+        created_by: (profile as any).id,
       });
     }
 
@@ -60,8 +69,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No valid mappings could be mapped to SDGs" }, { status: 400 });
     }
 
-    // 3. Clean existing mappings for imported codes so the Excel file becomes the new reference for those rows.
-    
+    // 3. Clean existing mappings for affected budget codes
     const affectedCodes = Array.from(budgetCodeIdsToClean);
     const { error: deleteError } = await supabase
       .from("budget_code_sdg_mapping")
@@ -76,7 +84,7 @@ export async function POST(request: NextRequest) {
     // 4. Insert the new ones
     const { data, error: insertError } = await supabase
       .from("budget_code_sdg_mapping")
-      .insert(rowsToInsert)
+      .insert(rowsToInsert as any)
       .select();
 
     if (insertError) {

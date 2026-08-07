@@ -727,7 +727,6 @@ export default function SdgMappingPage() {
                 const newWeight = Number(formData.weight) || 0;
                 const projectedWeight = isSelected ? existingWeight + newWeight : existingWeight;
                 const isOverloaded = isSelected && projectedWeight > 1.0001;
-                const usedPercent = Math.min(existingWeight * 100, 100);
                 const projectedPercent = Math.min(projectedWeight * 100, 120); // allow visual overflow
 
                 return (

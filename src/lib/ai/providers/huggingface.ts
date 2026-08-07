@@ -79,7 +79,7 @@ Now analyze this budget line and return the JSON array:`,
       }
 
       return parsed;
-    } catch (error) {
+    } catch {
       console.error("Failed to parse AI response:", response.choices[0].message.content);
       throw new Error("L'IA n'a pas renvoyé un format de données valide.");
     }

@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
               title: item.title,
               suggestions: sdgSuggestions,
             };
-          } catch (_err: any) {
+          } catch {
             return {
               codeId: item.codeId,
               code: item.code,

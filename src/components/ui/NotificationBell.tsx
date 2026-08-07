@@ -5,14 +5,12 @@ import { createClient } from "@/lib/supabase/client";
 import { Bell } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import { useI18n } from "@/lib/i18n";
 
 export function NotificationBell({ role }: { role: string }) {
   const [draftCount, setDraftCount] = useState(0);
   const [analystItems, setAnalystItems] = useState<any[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [hasUnread, setHasUnread] = useState(false);
-  const { t } = useI18n();
   const [profileId, setProfileId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -56,12 +54,13 @@ export function NotificationBell({ role }: { role: string }) {
         if (user) {
           const { data } = await supabase
             .from("user_profiles")
-            .select("id")
+            .select("*")
             .eq("user_id", user.id)
             .single();
-          if (data) {
-            setProfileId(data.id);
-            fetchNotifications(data.id);
+          const profile = data as any;
+          if (profile && profile.id) {
+            setProfileId(profile.id);
+            fetchNotifications(profile.id);
           }
         }
       } else {
@@ -91,8 +90,6 @@ export function NotificationBell({ role }: { role: string }) {
       supabase.removeChannel(channel);
     };
   }, [role, profileId]);
-
-  const totalCount = role === "admin" ? draftCount : analystItems.length;
 
   const markAsRead = async () => {
     if (role === "analyst" && analystItems.length > 0 && hasUnread) {
