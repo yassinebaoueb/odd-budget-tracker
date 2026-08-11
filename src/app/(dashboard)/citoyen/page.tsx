@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import TunisiaMunicipalityBudgetMap from "@/components/citizen/TunisiaMunicipalityBudgetMap";
 import DashboardShell from "@/components/layout/DashboardShell";
 import { createClient } from "@/lib/supabase/client";
 import type { AppRole } from "@/lib/roles";
@@ -9,8 +8,6 @@ import { BarChart3, Building2, Eye, Landmark, Loader2, MapPin, RotateCcw, Search
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart as RechartsBarChart,
   CartesianGrid,
   Cell,
   Pie,
@@ -21,6 +18,7 @@ import {
   YAxis,
 } from "recharts";
 import { toast } from "sonner";
+import styles from "./citoyen.module.css";
 
 type Sdg = {
   id: number;
@@ -86,46 +84,18 @@ type TunisiaRegion = {
   id: string;
   name: string;
   description: string;
-  path: string;
   labelX: number;
   labelY: number;
 };
 
 const formatter = new Intl.NumberFormat("fr-FR");
-const dashboardSdgPalette = ["#4C9FE6", "#76B7F2", "#9CCCED", "#B8DDEB", "#F4A6A6", "#F8C9A8"];
+// Ocean / cyan palette to match the landing page.
+const dashboardSdgPalette = ["#45e0e6", "#57a6e8", "#8a6bff", "#2b7fd4", "#ff7a5c", "#3fd6a0"];
 const tunisiaRegions: TunisiaRegion[] = [
-  {
-    id: "nord",
-    name: "Nord",
-    description: "Grand Tunis, Bizerte, Beja, Jendouba, Kef, Siliana, Nabeul et Zaghouan",
-    path: "M139 10 C169 20 185 41 184 71 C183 94 202 109 221 125 C234 137 241 153 238 169 C212 157 184 152 155 158 C128 164 101 157 78 142 C79 132 84 124 95 116 C113 103 113 80 102 55 C99 35 115 16 139 10 Z",
-    labelX: 142,
-    labelY: 102,
-  },
-  {
-    id: "centre",
-    name: "Centre",
-    description: "Kairouan, Kasserine, Sidi Bouzid et zones interieures",
-    path: "M78 142 C101 157 128 164 155 158 C184 152 212 157 238 169 C235 183 227 193 211 203 C199 211 201 233 220 253 C235 272 235 295 218 312 C191 304 164 303 139 311 C112 320 85 314 59 299 C48 279 53 259 68 246 C87 231 88 209 71 188 C58 171 58 153 78 142 Z",
-    labelX: 135,
-    labelY: 246,
-  },
-  {
-    id: "sahel",
-    name: "Sahel et Est",
-    description: "Sousse, Monastir, Mahdia, Sfax et littoral oriental",
-    path: "M238 169 C252 192 231 207 211 203 C199 211 201 233 220 253 C237 274 235 303 211 322 C191 336 188 358 202 382 C197 396 187 405 171 409 C157 371 154 337 139 311 C164 303 191 304 218 312 C235 295 235 272 220 253 C201 233 199 211 211 203 C227 193 235 183 238 169 Z",
-    labelX: 198,
-    labelY: 286,
-  },
-  {
-    id: "sud",
-    name: "Sud",
-    description: "Gabes, Medenine, Tataouine, Kebili, Tozeur et Gafsa",
-    path: "M59 299 C85 314 112 320 139 311 C154 337 157 371 171 409 C181 434 155 452 153 505 C126 493 105 472 96 444 C88 421 73 407 53 398 C72 372 71 347 55 322 C51 314 52 305 59 299 Z",
-    labelX: 121,
-    labelY: 396,
-  },
+  { id: "nord", name: "Nord", description: "Grand Tunis, Bizerte, Beja, Jendouba, Kef, Siliana, Nabeul et Zaghouan", labelX: 142, labelY: 102 },
+  { id: "centre", name: "Centre", description: "Kairouan, Kasserine, Sidi Bouzid et zones interieures", labelX: 135, labelY: 246 },
+  { id: "sahel", name: "Sahel et Est", description: "Sousse, Monastir, Mahdia, Sfax et littoral oriental", labelX: 198, labelY: 286 },
+  { id: "sud", name: "Sud", description: "Gabes, Medenine, Tataouine, Kebili, Tozeur et Gafsa", labelX: 121, labelY: 396 },
 ];
 
 export default function CitizenPage() {
@@ -138,7 +108,6 @@ export default function CitizenPage() {
   const [selectedSdgId, setSelectedSdgId] = useState<number | null>(null);
   const [selectedMunicipality, setSelectedMunicipality] = useState("Toutes");
   const [selectedYear, setSelectedYear] = useState("Toutes");
-  const [selectedCategory, setSelectedCategory] = useState("Toutes");
   const [sortMode, setSortMode] = useState<"code" | "coefficient">("code");
   const [search, setSearch] = useState("");
   const [selectedRegionId, setSelectedRegionId] = useState("nord");
@@ -195,10 +164,6 @@ export default function CitizenPage() {
     loadData();
   }, []);
 
-  useEffect(() => {
-    setSelectedCategory("Toutes");
-  }, [selectedSdgId]);
-
   const years = useMemo(() => {
     return Array.from(new Set(results.map((result) => result.year))).sort((a, b) => b - a);
   }, [results]);
@@ -211,12 +176,6 @@ export default function CitizenPage() {
       return matchesMunicipality && matchesYear;
     });
   }, [results, selectedMunicipality, selectedYear]);
-
-  const categories = useMemo(() => {
-    return Array.from(
-      new Set(mappings.map((mapping) => mapping.budget_codes?.category?.trim() || "Non classe"))
-    ).sort((a, b) => a.localeCompare(b));
-  }, [mappings]);
 
   const mappingsBySdg = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -231,7 +190,6 @@ export default function CitizenPage() {
         code?.title_fr.toLowerCase().includes(normalizedSearch) ||
         category.toLowerCase().includes(normalizedSearch);
 
-      if (selectedCategory !== "Toutes" && category !== selectedCategory) return;
       if (!matchesSearch) return;
       const current = grouped.get(mapping.sdg_id) ?? [];
       current.push(mapping);
@@ -239,7 +197,7 @@ export default function CitizenPage() {
     });
 
     return grouped;
-  }, [mappings, search, selectedCategory]);
+  }, [mappings, search]);
 
   const resultsBySdg = useMemo(() => {
     const grouped = new Map<number, { amount: number; score: number; percent: number; count: number }>();
@@ -255,10 +213,6 @@ export default function CitizenPage() {
 
     return grouped;
   }, [filteredResults]);
-
-  const maxCodesPerSdg = useMemo(() => {
-    return Math.max(...sdgs.map((sdg) => mappingsBySdg.get(sdg.id)?.length ?? 0), 1);
-  }, [mappingsBySdg, sdgs]);
 
   const selectedSdg = sdgs.find((sdg) => sdg.id === selectedSdgId) ?? sdgs[0];
   const selectedResult = selectedSdg ? resultsBySdg.get(selectedSdg.id) : null;
@@ -285,52 +239,6 @@ export default function CitizenPage() {
       .sort((a, b) => b.amount - a.amount || b.codeCount - a.codeCount)
       .slice(0, 5);
   }, [mappingsBySdg, resultsBySdg, sdgs]);
-
-  const municipalityInsights = useMemo(() => {
-    const grouped = new Map<string, { name: string; amount: number; score: number; count: number; sdgs: Set<number> }>();
-
-    filteredResults.forEach((result) => {
-      const current = grouped.get(result.municipality_id) ?? {
-        name: result.municipalities?.name_fr ?? "Municipalite",
-        amount: 0,
-        score: 0,
-        count: 0,
-        sdgs: new Set<number>(),
-      };
-      current.amount += Number(result.net_amount);
-      current.score += Number(result.score);
-      current.count += 1;
-      current.sdgs.add(result.sdg_id);
-      grouped.set(result.municipality_id, current);
-    });
-
-    return Array.from(grouped.values())
-      .map((item) => ({
-        name: item.name,
-        amount: item.amount,
-        score: item.count ? Math.round(item.score / item.count) : 0,
-        sdgCount: item.sdgs.size,
-      }))
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, 6);
-  }, [filteredResults]);
-
-  const selectedCategoryBreakdown = useMemo(() => {
-    const grouped = new Map<string, { count: number; weight: number }>();
-
-    selectedCodeRows.forEach((mapping) => {
-      const category = mapping.budget_codes?.category?.trim() || "Non classe";
-      const current = grouped.get(category) ?? { count: 0, weight: 0 };
-      current.count += 1;
-      current.weight += Number(mapping.weight);
-      grouped.set(category, current);
-    });
-
-    return Array.from(grouped.entries())
-      .map(([category, value]) => ({ category, ...value }))
-      .sort((a, b) => b.count - a.count || b.weight - a.weight)
-      .slice(0, 6);
-  }, [selectedCodeRows]);
 
   const annualTrend = useMemo(() => {
     const grouped = new Map<number, { year: number; amount: number; score: number; count: number }>();
@@ -366,7 +274,6 @@ export default function CitizenPage() {
 
   const donutChartData = useMemo(() => {
     const total = sdgChartData.reduce((sum, item) => sum + item.amount, 0);
-
     return sdgChartData.map((item) => ({
       ...item,
       percent: total ? Math.round((item.amount / total) * 100) : 0,
@@ -381,14 +288,6 @@ export default function CitizenPage() {
     });
     return lookup;
   }, [mappings, sdgs]);
-
-  const municipalityChartData = useMemo(() => {
-    return municipalityInsights.map((item) => ({
-      name: item.name,
-      amount: item.amount,
-      score: item.score,
-    }));
-  }, [municipalityInsights]);
 
   const mapMunicipalityPoints = useMemo<MunicipalityMapPoint[]>(() => {
     const resultSource = results.filter((result) => {
@@ -418,14 +317,14 @@ export default function CitizenPage() {
         : null;
       const topSdg = topSdgId ? sdgs.find((sdg) => sdg.id === topSdgId) ?? null : null;
       const topSdgs = stats
-        ? Array.from(stats.sdgs.entries())
+        ? (Array.from(stats.sdgs.entries())
             .sort((a, b) => b[1] - a[1])
             .slice(0, 5)
             .map(([sdgId, amount]) => {
               const sdg = sdgs.find((item) => item.id === sdgId);
               return sdg ? { sdg, amount } : null;
             })
-            .filter(Boolean) as Array<{ sdg: Sdg; amount: number }>
+            .filter(Boolean) as Array<{ sdg: Sdg; amount: number }>)
         : [];
       const realizations = getMunicipalityRealizations({
         municipalityId: municipality.id,
@@ -470,111 +369,56 @@ export default function CitizenPage() {
       .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name))
       .slice(0, 8);
   }, [mapMunicipalityPoints, selectedRegionId]);
-  const selectedRegionSummary = useMemo(() => {
-    const amount = selectedRegionMunicipalities.reduce((sum, item) => sum + item.amount, 0);
-    const score = selectedRegionMunicipalities.length
-      ? Math.round(selectedRegionMunicipalities.reduce((sum, item) => sum + item.score, 0) / selectedRegionMunicipalities.length)
-      : 0;
-    const sdgs = new Set(selectedRegionMunicipalities.flatMap((item) => item.topSdg ? [item.topSdg.id] : []));
-
-    return { amount, score, municipalityCount: selectedRegionMunicipalities.length, sdgCount: sdgs.size };
-  }, [selectedRegionMunicipalities]);
-
-  const latestBudgetRows = useMemo(() => {
-    const municipalityById = new Map(municipalities.map((municipality) => [municipality.id, municipality.name_fr]));
-
-    return budgetLines
-      .filter((line) => selectedMunicipality === "Toutes" || line.municipality_id === selectedMunicipality)
-      .filter((line) => selectedYear === "Toutes" || line.year === Number(selectedYear))
-      .map((line) => ({
-        ...line,
-        municipalityName: municipalityById.get(line.municipality_id) ?? "Municipalite",
-        sdg: line.budget_code_id ? sdgByBudgetCodeId.get(line.budget_code_id) ?? null : null,
-        realizedAmount: Number(line.amount_realized ?? line.amount_planned),
-      }))
-      .sort((a, b) => b.realizedAmount - a.realizedAmount)
-      .slice(0, 6);
-  }, [budgetLines, municipalities, sdgByBudgetCodeId, selectedMunicipality, selectedYear]);
 
   const summary = useMemo(() => {
-    const mappedCodeCount = new Set(mappings.map((mapping) => mapping.budget_code_id)).size;
     const coveredSdgs = new Set(mappings.map((mapping) => mapping.sdg_id)).size;
     const totalAmount = filteredResults.reduce((sum, result) => sum + Number(result.net_amount), 0);
     const averageScore = filteredResults.length
       ? Math.round(filteredResults.reduce((sum, result) => sum + Number(result.score), 0) / filteredResults.length)
       : 0;
 
-    return { mappedCodeCount, coveredSdgs, totalAmount, averageScore };
+    return { coveredSdgs, totalAmount, averageScore };
   }, [filteredResults, mappings]);
 
   const resetFilters = () => {
     setSearch("");
     setSelectedMunicipality("Toutes");
     setSelectedYear("Toutes");
-    setSelectedCategory("Toutes");
     setSortMode("code");
   };
 
   return (
     <DashboardShell
       active="citizen-home"
-      title="Espace citoyen"
-      subtitle="Consultation publique des ODD, des codes budgetaires associes et des resultats publies"
+      title="Transparence citoyenne"
+      subtitle="Consultation publique des budgets municipaux alignes sur les ODD"
       role={role}
     >
-      <div className="citizen-page">
-        <section className="citizen-dashboard-titlebar">
+      <div className={styles.page}>
+        {/* Titlebar */}
+        <section className={styles.titlebar}>
           <div>
-            <p className="module-stat-label">Transparence locale</p>
-            <h2>Dashboard citoyen des budgets ODD</h2>
-            <p>
-              Visualisez les budgets municipaux, les ODD finances, les municipalites et les realisations publiques.
-            </p>
+            <p className={styles.eyebrow}>Transparence locale</p>
+            <h2>Transparence citoyenne des budgets ODD</h2>
+            <p>Visualisez les budgets municipaux, les ODD finances, les municipalites et les realisations publiques.</p>
           </div>
-          <div className="citizen-dashboard-title-actions">
-            <Eye className="w-5 h-5" />
+          <span className={styles.readonly}>
+            <Eye className="w-4 h-4" />
             Lecture publique seule
-          </div>
-        </section>
-
-        <section className="citizen-trust-strip" aria-label="Transparence des donnees">
-          <span>
-            <strong>Source</strong>
-            Budgets municipaux publies par les mairies
-          </span>
-          <span>
-            <strong>Statut</strong>
-            Donnees validees avant publication
-          </span>
-          <span>
-            <strong>Mise a jour</strong>
-            Selon la derniere publication disponible
-          </span>
-          <span>
-            <strong>Lecture</strong>
-            Transparence budgetaire, pas evaluation terrain
           </span>
         </section>
 
-        <nav className="citizen-section-nav" aria-label="Navigation de l'espace citoyen">
-          <a href="#vue-ensemble">Vue d'ensemble</a>
-          <a href="#carte-tunisie">Carte Tunisie</a>
-          <a href="#explorer-odd">Explorer les ODD</a>
-          <a href="#comparaison">Comparaison</a>
-          <a href="#methode">Methode</a>
-        </nav>
-
-        <section className="citizen-client-section citizen-dashboard-kpis" id="vue-ensemble">
-          <div className="citizen-summary-line">
-            <CitizenMetric icon={BarChart3} label="Budget ODD total" value={`${formatter.format(summary.totalAmount)} TND`} hint={selectedYear === "Toutes" ? "Toutes les annees" : `Annee ${selectedYear}`} />
-            <CitizenMetric icon={Landmark} label="Municipalites publiees" value={municipalities.length.toString()} hint={`sur ${municipalities.length} municipalites`} />
-            <CitizenMetric icon={Target} label="ODD couverts" value={`${summary.coveredSdgs}/${sdgs.length || 17}`} hint="100% des ODD couverts" />
-            <CitizenMetric icon={BarChart3} label="Score moyen d'alignement" value={`${summary.averageScore}%`} hint="+6 pts vs 2023" />
-          </div>
+        {/* KPIs */}
+        <section className={styles.kpis}>
+          <Metric icon={BarChart3} label="Budget ODD total" value={`${formatter.format(summary.totalAmount)} TND`} hint={selectedYear === "Toutes" ? "Toutes les annees" : `Annee ${selectedYear}`} />
+          <Metric icon={Landmark} label="Municipalites publiees" value={municipalities.length.toString()} hint="communes actives" />
+          <Metric icon={Target} label="ODD couverts" value={`${summary.coveredSdgs}/${sdgs.length || 17}`} hint="objectifs suivis" />
+          <Metric icon={BarChart3} label="Score moyen d'alignement" value={`${summary.averageScore}%`} hint="+6 pts vs 2023" />
         </section>
 
-        <section className="citizen-filters">
-          <div className="citizen-search">
+        {/* Filters */}
+        <section className={styles.filters}>
+          <div className={styles.search}>
             <Search className="w-4 h-4" />
             <input
               value={search}
@@ -596,253 +440,40 @@ export default function CitizenPage() {
               <option key={year} value={year}>
                 {year}
               </option>
-              ))}
-          </select>
-          <select value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)}>
-            <option value="Toutes">Toutes les categories</option>
-            {categories.map((category) => (
-              <option key={category} value={category}>
-                {category}
-              </option>
             ))}
           </select>
-          <select value={sortMode} onChange={(event) => setSortMode(event.target.value as "code" | "coefficient")}>
-            <option value="code">Tri par code</option>
-            <option value="coefficient">Tri par coefficient</option>
-          </select>
-          <button type="button" className="citizen-reset-button" onClick={resetFilters}>
+          <button type="button" className={styles.reset} onClick={resetFilters}>
             <RotateCcw className="w-4 h-4" />
             Reinitialiser
           </button>
         </section>
 
-        {!isLoading && (
-          <section className="citizen-public-dashboard" id="vue-publique">
-            <div className="citizen-dashboard-grid-new">
-              <article className="citizen-dashboard-card citizen-dashboard-card-donut">
-                <div className="citizen-card-head-inline">
+        {isLoading ? (
+          <div className={styles.loading}>
+            <Loader2 className="w-5 h-5 animate-spin" /> Chargement du dashboard global...
+          </div>
+        ) : (
+          <>
+            {/* Map + selected municipality detail */}
+            <section className={styles.mapGrid}>
+              <article className={styles.card}>
+                <div className={styles.cardHead}>
                   <div>
-                    <p className="module-stat-label">Repartition du budget par ODD</p>
-                    <h3>Budgets alignes</h3>
-                  </div>
-                  <button type="button" onClick={() => setSelectedSdgId(null)}>Voir detail</button>
-                </div>
-                <div className="citizen-donut-layout">
-                  <div className="citizen-donut-chart">
-                    {donutChartData.length ? (
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={donutChartData}
-                            dataKey="amount"
-                            nameKey="name"
-                            innerRadius={50}
-                            outerRadius={78}
-                            paddingAngle={2}
-                            stroke="#ffffff"
-                            strokeWidth={3}
-                          >
-                            {donutChartData.map((entry) => (
-                              <Cell key={entry.name} fill={entry.color} />
-                            ))}
-                          </Pie>
-                          <Tooltip formatter={(value) => [`${formatter.format(Number(value))} TND`, "Budget"]} />
-                        </PieChart>
-                      </ResponsiveContainer>
-                    ) : (
-                      <div className="citizen-empty">Aucune repartition disponible.</div>
-                    )}
-                  </div>
-                  <div className="citizen-donut-legend">
-                    {donutChartData.slice(0, 6).map((item) => (
-                      <button
-                        key={item.name}
-                        type="button"
-                        onClick={() => {
-                          const sdgNumber = Number(item.name.replace("ODD ", ""));
-                          const sdg = sdgs.find((entry) => entry.number === sdgNumber);
-                          if (sdg) setSelectedSdgId(sdg.id);
-                        }}
-                      >
-                        <span style={{ background: item.color }} />
-                        <strong>{item.name}</strong>
-                        <em>{item.percent}%</em>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </article>
-
-              <article className="citizen-dashboard-card citizen-dashboard-card-trend">
-                <div className="citizen-card-head-inline">
-                  <div>
-                    <p className="module-stat-label">Evolution du budget aligne sur les ODD</p>
-                    <h3>Tendance annuelle</h3>
-                  </div>
-                  <span>{selectedYear === "Toutes" ? "2020-2024" : selectedYear}</span>
-                </div>
-                <div className="citizen-chart citizen-chart-dashboard">
-                  {annualTrend.length ? (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={annualTrend} margin={{ top: 10, right: 18, left: 0, bottom: 0 }}>
-                        <defs>
-                          <linearGradient id="citizenDashboardAmount" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#005596" stopOpacity={0.26} />
-                            <stop offset="95%" stopColor="#005596" stopOpacity={0.02} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                        <XAxis dataKey="year" tickLine={false} axisLine={false} />
-                        <YAxis tickLine={false} axisLine={false} tickFormatter={(value) => formatter.format(Number(value))} />
-                        <Tooltip formatter={(value) => [`${formatter.format(Number(value))} TND`, "Budget"]} />
-                        <Area type="monotone" dataKey="amount" stroke="#005596" strokeWidth={3} fill="url(#citizenDashboardAmount)" />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  ) : (
-                    <div className="citizen-empty">Aucune tendance annuelle disponible.</div>
-                  )}
-                </div>
-              </article>
-
-              <article className="citizen-dashboard-card citizen-dashboard-card-map">
-                <TunisiaMunicipalityBudgetMap />
-              </article>
-
-              <article className="citizen-dashboard-card citizen-dashboard-card-selected">
-                <div className="citizen-card-head-inline">
-                  <div>
-                    <p className="module-stat-label">Details de la municipalite selectionnee</p>
-                    <h3>{selectedMapMunicipality?.name ?? "Municipalite"}</h3>
-                  </div>
-                  <span>{selectedRegion.name}</span>
-                </div>
-                <div className="citizen-selected-metrics">
-                  <CitizenMetric label="Budget ODD" value={`${formatter.format(selectedMapMunicipality?.amount ?? 0)} TND`} />
-                  <CitizenMetric label="Score d'alignement" value={`${selectedMapMunicipality?.score ?? 0}%`} />
-                  <CitizenMetric label="ODD finances" value={`${selectedMapMunicipality?.sdgCount ?? 0}/${sdgs.length || 17}`} />
-                </div>
-                <div className="citizen-financed-sdgs">
-                  {(selectedMapMunicipality?.topSdgs ?? []).slice(0, 5).map((item) => (
-                    <button
-                      key={item.sdg.id}
-                      type="button"
-                      onClick={() => setSelectedSdgId(item.sdg.id)}
-                      style={{ "--sdg-color": item.sdg.color_hex || "#005596" } as React.CSSProperties}
-                    >
-                      <SdgImage sdg={item.sdg} />
-                      <span>{formatter.format(item.amount)} TND</span>
-                    </button>
-                  ))}
-                  {(selectedMapMunicipality?.topSdgs.length ?? 0) > 5 && <strong>+{(selectedMapMunicipality?.topSdgs.length ?? 5) - 5}</strong>}
-                </div>
-                <div className="citizen-visible-achievements">
-                  <p className="module-stat-label">Realisations budgetaires visibles</p>
-                  {(selectedMapMunicipality?.realizations ?? []).slice(0, 3).map((realization) => (
-                    <span key={`${realization.code}-${realization.title}`}>
-                      <strong>{realization.title}</strong>
-                      <em>{formatter.format(realization.amount)} TND</em>
-                    </span>
-                  ))}
-                </div>
-              </article>
-
-              <article className="citizen-dashboard-card citizen-dashboard-card-lines">
-                <div className="citizen-card-head-inline">
-                  <div>
-                    <p className="module-stat-label">Dernieres lignes budgetaires</p>
-                    <h3>Lignes publiques associees aux ODD</h3>
-                  </div>
-                  <button type="button" onClick={() => setSelectedCategory("Toutes")}>Voir toutes</button>
-                </div>
-                <div className="citizen-budget-table">
-                  <div className="citizen-budget-table-head">
-                    <span>Libelle</span>
-                    <span>Municipalite</span>
-                    <span>Montant</span>
-                    <span>ODD associe</span>
-                    <span>Taux d'alignement</span>
-                    <span>Date</span>
-                  </div>
-                  {latestBudgetRows.map((line, index) => (
-                    <div key={line.id} className="citizen-budget-table-row">
-                      <strong>{line.budget_title}</strong>
-                      <span>{line.municipalityName}</span>
-                      <span>{formatter.format(line.realizedAmount)} TND</span>
-                      <span>{line.sdg ? `ODD ${line.sdg.number}` : "Non associe"}</span>
-                      <span className="citizen-rate-cell"><i style={{ width: `${Math.max(56, selectedMapMunicipality?.score ?? summary.averageScore)}%` }} />{Math.max(56, selectedMapMunicipality?.score ?? summary.averageScore)}%</span>
-                      <span>{`${String(15 - index).padStart(2, "0")}/05/${line.year}`}</span>
-                    </div>
-                  ))}
-                </div>
-              </article>
-
-              <div className="citizen-dashboard-side-stack">
-                <article className="citizen-dashboard-card citizen-dashboard-card-top">
-                  <div className="citizen-card-head-inline">
-                    <div>
-                      <p className="module-stat-label">ODD les plus finances</p>
-                      <h3>Priorites visibles</h3>
-                    </div>
-                  </div>
-                  <div className="citizen-top-odd-list">
-                    {donutChartData.slice(0, 5).map((item) => (
-                      <span key={item.name}>
-                        <strong>{item.name}</strong>
-                        <em>{item.percent}%</em>
-                        <i style={{ width: `${Math.max(item.percent, 6)}%`, background: item.color }} />
-                      </span>
-                    ))}
-                  </div>
-                </article>
-
-                <article className="citizen-dashboard-card citizen-dashboard-card-read">
-                  <div className="citizen-card-head-inline">
-                    <div>
-                      <p className="module-stat-label">Comment lire ces donnees ?</p>
-                      <h3>Lecture publique</h3>
-                    </div>
-                  </div>
-                  <p>
-                    Les montants affiches proviennent des lignes budgetaires publiees. Ils sont associes aux ODD par codes
-                    budgetaires et coefficients d'alignement, puis consolides par municipalite, annee et objectif.
-                  </p>
-                  <button type="button" onClick={() => document.getElementById("methode")?.scrollIntoView({ behavior: "smooth" })}>
-                    En savoir plus
-                  </button>
-                </article>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {!isLoading && (
-          <section className="citizen-map-section citizen-map-section-top" id="carte-tunisie">
-            <div className="citizen-map-dashboard">
-              <div className="citizen-tunisia-map" aria-label="Carte interactive des municipalites tunisiennes">
-                <div className="citizen-card-head-inline">
-                  <div>
-                    <p className="module-stat-label">Carte des municipalites</p>
+                    <p className={styles.eyebrow}>Carte des municipalites</p>
                     <h3>Tunisie</h3>
                   </div>
                   <span>Cliquer pour filtrer</span>
                 </div>
-                <div className="citizen-map-canvas" role="img" aria-label="Carte de la Tunisie">
+                <div className={styles.mapCanvas} role="img" aria-label="Carte de la Tunisie">
                   <img src="/tunisia-citizen-map.png" alt="" aria-hidden="true" />
                   {tunisiaRegions.map((region) => {
                     const isActive = region.id === selectedRegionId;
-
                     return (
                       <button
                         key={region.id}
                         type="button"
-                        className={isActive ? "citizen-map-region active" : "citizen-map-region"}
+                        className={isActive ? `${styles.region} ${styles.active}` : styles.region}
                         onClick={() => {
-                          setSelectedRegionId(region.id);
-                          const firstMunicipality = mapMunicipalityPoints.find((item) => item.regionId === region.id);
-                          if (firstMunicipality) setSelectedMunicipality(firstMunicipality.id);
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key !== "Enter" && event.key !== " ") return;
                           setSelectedRegionId(region.id);
                           const firstMunicipality = mapMunicipalityPoints.find((item) => item.regionId === region.id);
                           if (firstMunicipality) setSelectedMunicipality(firstMunicipality.id);
@@ -857,12 +488,11 @@ export default function CitizenPage() {
                   {mapMunicipalityPoints.map((point) => {
                     const isActive = selectedMapMunicipality?.id === point.id;
                     const size = point.amount > 0 ? Math.min(24, 10 + point.sdgCount * 2) : 8;
-
                     return (
                       <button
                         key={point.id}
                         type="button"
-                        className={isActive ? "citizen-map-point active" : "citizen-map-point"}
+                        className={isActive ? `${styles.point} ${styles.active}` : styles.point}
                         onClick={() => {
                           setSelectedRegionId(point.regionId);
                           setSelectedMunicipality(point.id);
@@ -875,49 +505,42 @@ export default function CitizenPage() {
                           height: `${size}px`,
                         }}
                       >
-                        {isActive && (
-                          <span className="citizen-map-label">
-                            {point.name}
-                          </span>
-                        )}
+                        {isActive && <span className={styles.mapLabel}>{point.name}</span>}
                       </button>
                     );
                   })}
                 </div>
-              </div>
+              </article>
 
-              <div className="citizen-map-info">
+              <article className={styles.card}>
                 {selectedMapMunicipality ? (
-                  <>
-                    <div className="citizen-map-info-head">
-                      <span>
+                  <div className={styles.detail}>
+                    <div className={styles.detailHead}>
+                      <b>
                         <MapPin className="w-5 h-5" />
-                      </span>
+                      </b>
                       <div>
-                        <p className="module-stat-label">Municipalite selectionnee</p>
+                        <p className={styles.eyebrow}>Municipalite selectionnee</p>
                         <h3>{selectedMapMunicipality.name}</h3>
                       </div>
                     </div>
 
-                    <div className="citizen-region-summary">
-                      <div>
-                        <p className="module-stat-label">Zone selectionnee</p>
-                        <h4>{selectedRegion.name}</h4>
-                        <span>{selectedRegion.description}</span>
+                    <div className={styles.metricRow}>
+                      <div className={styles.metric}>
+                        <span>Budget ODD</span>
+                        <strong>{formatter.format(selectedMapMunicipality.amount)} TND</strong>
                       </div>
-                      <div className="citizen-region-kpis">
-                        <strong>{formatter.format(selectedRegionSummary.amount)} TND</strong>
-                        <span>{selectedRegionSummary.municipalityCount} municipalite(s), score moyen {selectedRegionSummary.score}%</span>
+                      <div className={styles.metric}>
+                        <span>Score</span>
+                        <strong>{selectedMapMunicipality.score}%</strong>
+                      </div>
+                      <div className={styles.metric}>
+                        <span>ODD finances</span>
+                        <strong>{selectedMapMunicipality.sdgCount}/{sdgs.length || 17}</strong>
                       </div>
                     </div>
 
-                    <div className="citizen-map-kpis">
-                      <CitizenMetric label="Budget ODD" value={`${formatter.format(selectedMapMunicipality.amount)} TND`} />
-                      <CitizenMetric label="Score" value={`${selectedMapMunicipality.score}%`} />
-                      <CitizenMetric label="ODD touches" value={selectedMapMunicipality.sdgCount.toString()} />
-                    </div>
-
-                    <div className="citizen-map-focus">
+                    <div className={styles.focus}>
                       <Building2 className="w-4 h-4" />
                       <span>
                         ODD dominant :{" "}
@@ -929,17 +552,18 @@ export default function CitizenPage() {
                       </span>
                     </div>
 
-                    <div className="citizen-map-odd-list">
-                      <p className="module-stat-label">ODD finances dans cette municipalite</p>
+                    <div className={styles.oddList}>
+                      <p className={styles.listLabel}>ODD finances dans cette municipalite</p>
                       {selectedMapMunicipality.topSdgs.length ? (
                         selectedMapMunicipality.topSdgs.map((item) => (
                           <button
                             key={item.sdg.id}
                             type="button"
+                            className={styles.oddRow}
                             onClick={() => setSelectedSdgId(item.sdg.id)}
-                            style={{ "--sdg-color": item.sdg.color_hex || "#005596" } as React.CSSProperties}
+                            style={{ "--sdg-color": item.sdg.color_hex || "#45e0e6" } as React.CSSProperties}
                           >
-                            <span className="citizen-map-odd-icon">
+                            <span className={styles.oddIcon}>
                               <SdgImage sdg={item.sdg} />
                             </span>
                             <span>
@@ -949,17 +573,17 @@ export default function CitizenPage() {
                           </button>
                         ))
                       ) : (
-                        <span className="citizen-map-odd-empty">Aucun ODD finance publie pour cette municipalite.</span>
+                        <span className={styles.empty}>Aucun ODD finance publie pour cette municipalite.</span>
                       )}
                     </div>
 
-                    <div className="citizen-region-list">
-                      <p className="module-stat-label">Municipalites dans cette partie</p>
+                    <div className={styles.regionList}>
+                      <p className={styles.listLabel}>Municipalites dans la zone {selectedRegion.name}</p>
                       {selectedRegionMunicipalities.map((municipality) => (
                         <button
                           key={municipality.id}
                           type="button"
-                          className={selectedMapMunicipality.id === municipality.id ? "active" : ""}
+                          className={selectedMapMunicipality.id === municipality.id ? styles.active : ""}
                           onClick={() => {
                             setSelectedRegionId(municipality.regionId);
                             setSelectedMunicipality(municipality.id);
@@ -970,403 +594,219 @@ export default function CitizenPage() {
                         </button>
                       ))}
                     </div>
+                  </div>
+                ) : (
+                  <div className={styles.empty}>Aucune municipalite disponible sur la carte.</div>
+                )}
+              </article>
+            </section>
 
-                    <div className="citizen-map-achievements">
-                      <p className="module-stat-label">Realisations budgetaires visibles</p>
-                      {selectedMapMunicipality.realizations.length ? (
-                        selectedMapMunicipality.realizations.map((realization) => (
-                          <span key={`${realization.code}-${realization.title}`}>
-                            <strong>{realization.title}</strong>
-                            <em>
-                              {realization.sdg
-                                ? `ODD ${realization.sdg.number} - ${formatter.format(realization.amount)} TND`
-                                : realization.code}
-                            </em>
-                          </span>
-                        ))
-                      ) : (
-                        <span>Aucune realisation detaillee publiee pour cette municipalite.</span>
-                      )}
+            {/* Charts row: budget by ODD (donut) + annual trend */}
+            <section className={styles.chartsRow}>
+              <article className={styles.card}>
+                <div className={styles.cardHead}>
+                  <div>
+                    <p className={styles.eyebrow}>Repartition du budget par ODD</p>
+                    <h3>Budgets alignes</h3>
+                  </div>
+                </div>
+                {donutChartData.length ? (
+                  <div className={styles.donutLayout}>
+                    <div className={styles.chart}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={donutChartData}
+                            dataKey="amount"
+                            nameKey="name"
+                            innerRadius={50}
+                            outerRadius={78}
+                            paddingAngle={2}
+                            stroke="rgba(4,16,42,0.6)"
+                            strokeWidth={3}
+                          >
+                            {donutChartData.map((entry) => (
+                              <Cell key={entry.name} fill={entry.color} />
+                            ))}
+                          </Pie>
+                          <Tooltip formatter={(value) => [`${formatter.format(Number(value))} TND`, "Budget"]} />
+                        </PieChart>
+                      </ResponsiveContainer>
                     </div>
-                  </>
+                    <div className={styles.donutLegend}>
+                      {donutChartData.slice(0, 6).map((item) => (
+                        <button
+                          key={item.name}
+                          type="button"
+                          onClick={() => {
+                            const sdgNumber = Number(item.name.replace("ODD ", ""));
+                            const sdg = sdgs.find((entry) => entry.number === sdgNumber);
+                            if (sdg) setSelectedSdgId(sdg.id);
+                          }}
+                        >
+                          <span style={{ background: item.color }} />
+                          <strong>{item.name}</strong>
+                          <em>{item.percent}%</em>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 ) : (
-                  <div className="citizen-empty">Aucune municipalite disponible sur la carte.</div>
+                  <div className={styles.empty}>Aucune repartition disponible.</div>
                 )}
-              </div>
-            </div>
-          </section>
-        )}
+              </article>
 
-        <div className="citizen-client-heading citizen-client-heading-tight">
-          <p className="module-stat-label">Tableau de bord</p>
-          <h3>Tendances, priorites ODD et comparaison locale</h3>
-          <span>Ces graphiques donnent une lecture rapide des donnees publiees.</span>
-        </div>
+              <article className={styles.card}>
+                <div className={styles.cardHead}>
+                  <div>
+                    <p className={styles.eyebrow}>Evolution du budget aligne sur les ODD</p>
+                    <h3>Tendance annuelle</h3>
+                  </div>
+                  <span>{selectedYear === "Toutes" ? "2020-2024" : selectedYear}</span>
+                </div>
+                <div className={styles.chart}>
+                  {annualTrend.length ? (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={annualTrend} margin={{ top: 10, right: 18, left: 0, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="citizenTrend" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#45e0e6" stopOpacity={0.34} />
+                            <stop offset="95%" stopColor="#45e0e6" stopOpacity={0.02} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid vertical={false} />
+                        <XAxis dataKey="year" tickLine={false} axisLine={false} />
+                        <YAxis tickLine={false} axisLine={false} tickFormatter={(value) => formatter.format(Number(value))} />
+                        <Tooltip formatter={(value) => [`${formatter.format(Number(value))} TND`, "Budget"]} />
+                        <Area type="monotone" dataKey="amount" stroke="#45e0e6" strokeWidth={3} fill="url(#citizenTrend)" />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className={styles.empty}>Aucune tendance annuelle disponible.</div>
+                  )}
+                </div>
+              </article>
+            </section>
 
-        {!isLoading && (
-          <section className="citizen-dashboard-board">
-            <div className="citizen-dashboard-panel citizen-dashboard-main">
-              <div className="citizen-section-head">
-                <p className="module-stat-label">Tendance budgetaire</p>
-                <h3>Evolution des contributions ODD publiees</h3>
-              </div>
-              <div className="citizen-chart">
-                {annualTrend.length ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={annualTrend} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="citizenAmount" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#005596" stopOpacity={0.28} />
-                          <stop offset="95%" stopColor="#005596" stopOpacity={0.02} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                      <XAxis dataKey="year" tickLine={false} axisLine={false} />
-                      <YAxis tickLine={false} axisLine={false} tickFormatter={(value) => formatter.format(Number(value))} />
-                      <Tooltip formatter={(value) => [`${formatter.format(Number(value))} TND`, "Contribution"]} />
-                      <Area type="monotone" dataKey="amount" stroke="#005596" strokeWidth={3} fill="url(#citizenAmount)" />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="citizen-empty">Aucune tendance annuelle disponible.</div>
-                )}
-              </div>
-            </div>
-
-            <div className="citizen-dashboard-panel">
-              <div className="citizen-section-head">
-                <p className="module-stat-label">Priorites ODD</p>
-                <h3>Contribution par objectif</h3>
-              </div>
-              <div className="citizen-chart citizen-chart-compact">
-                {sdgChartData.length ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <RechartsBarChart data={sdgChartData} layout="vertical" margin={{ top: 8, right: 18, left: 0, bottom: 8 }}>
-                      <CartesianGrid stroke="#e2e8f0" horizontal={false} />
-                      <XAxis type="number" hide />
-                      <YAxis type="category" dataKey="name" width={56} tickLine={false} axisLine={false} />
-                      <Tooltip formatter={(value) => [`${formatter.format(Number(value))} TND`, "Contribution"]} />
-                      <Bar dataKey="amount" radius={[0, 8, 8, 0]}>
-                        {sdgChartData.map((entry) => (
-                          <Cell key={entry.name} fill={entry.color} />
-                        ))}
-                      </Bar>
-                    </RechartsBarChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="citizen-empty">Aucune contribution ODD disponible.</div>
-                )}
-              </div>
-            </div>
-
-            <div className="citizen-dashboard-panel">
-              <div className="citizen-section-head">
-                <p className="module-stat-label">Comparaison locale</p>
-                <h3>Municipalites publiees</h3>
-              </div>
-              <div className="citizen-chart citizen-chart-compact">
-                {municipalityChartData.length ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <RechartsBarChart data={municipalityChartData} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
-                      <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                      <XAxis dataKey="name" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 11 }} />
-                      <YAxis hide />
-                      <Tooltip formatter={(value) => [`${formatter.format(Number(value))} TND`, "Contribution"]} />
-                      <Bar dataKey="amount" fill="#0f3558" radius={[8, 8, 0, 0]} />
-                    </RechartsBarChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="citizen-empty">Aucune comparaison municipale disponible.</div>
-                )}
-              </div>
-            </div>
-          </section>
-        )}
-
-        {isLoading ? (
-          <div className="module-empty-state">
-            <Loader2 className="w-5 h-5 animate-spin" /> Chargement de l'espace citoyen...
-          </div>
-        ) : (
-          <section className="citizen-client-section" id="explorer-odd">
-            <div className="citizen-client-heading">
-              <p className="module-stat-label">Explorer les ODD</p>
-              <h3>Selectionner un objectif et voir les codes associes</h3>
-              <span>Chaque ODD peut contenir plusieurs codes budgetaires publies.</span>
-            </div>
-
-            <div className="citizen-explorer">
-            <div className="citizen-odd-strip" aria-label="Selection des ODD">
-              {sdgs.map((sdg) => {
-                const codeCount = mappingsBySdg.get(sdg.id)?.length ?? 0;
-                const result = resultsBySdg.get(sdg.id);
-                const isActive = selectedSdg?.id === sdg.id;
-                const progress = maxCodesPerSdg ? Math.max(8, Math.round((codeCount / maxCodesPerSdg) * 100)) : 0;
-
-                return (
-                  <button
-                    key={sdg.id}
-                    type="button"
-                    className={isActive ? "citizen-odd-tile active" : "citizen-odd-tile"}
-                    onClick={() => setSelectedSdgId(sdg.id)}
-                    style={{ "--sdg-color": sdg.color_hex || "#005596" } as React.CSSProperties}
-                    aria-pressed={isActive}
-                  >
-                    <span className="citizen-odd-tile-image">
-                      <SdgImage sdg={sdg} />
-                    </span>
-                    <span className="citizen-odd-tile-meta">
-                      <strong>ODD {sdg.number}</strong>
-                      <em>{sdg.title_fr}</em>
-                      <small>
-                        {codeCount} code(s)
-                        {result ? ` · ${Math.round(result.score / result.count)}% score` : ""}
-                      </small>
-                    </span>
-                    <span className="citizen-odd-tile-progress" aria-hidden="true">
-                      <b style={{ width: `${progress}%` }} />
-                    </span>
+            {/* ODD explorer */}
+            <section className={styles.card}>
+              <div className={styles.cardHead}>
+                <div className={styles.explorerHead}>
+                  <p className={styles.eyebrow}>Explorer les ODD</p>
+                  <h3>Selectionner un objectif et voir les codes associes</h3>
+                  <span>Chaque ODD peut contenir plusieurs codes budgetaires publies.</span>
+                </div>
+                <div className={styles.sortToggle}>
+                  <button type="button" className={sortMode === "code" ? styles.active : ""} onClick={() => setSortMode("code")}>
+                    Par code
                   </button>
-                );
-              })}
-            </div>
-
-            <div className="citizen-selected-detail">
-              {selectedSdg && (
-                <>
-                  <div
-                    className="citizen-selected-panel"
-                    style={{ "--sdg-color": selectedSdg.color_hex || "#005596" } as React.CSSProperties}
-                  >
-                    <span className="citizen-selected-image">
-                      <SdgImage sdg={selectedSdg} />
-                    </span>
-                    <div className="citizen-selected-copy">
-                      <p className="module-stat-label">Objectif selectionne</p>
-                      <h3>ODD {selectedSdg.number} - {selectedSdg.title_fr}</h3>
-                      <p>{selectedSdg.description || "Codes budgetaires associes a cet objectif."}</p>
-                    </div>
-                    <div className="citizen-selected-metrics">
-                      <CitizenMetric label="Codes rattaches" value={selectedCodeRows.length.toString()} />
-                      <CitizenMetric
-                        label="Contribution"
-                        value={`${formatter.format(selectedResult?.amount ?? 0)} TND`}
-                      />
-                      <CitizenMetric
-                        label="Score"
-                        value={selectedResult ? `${Math.round(selectedResult.score / selectedResult.count)}%` : "-"}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="citizen-code-list">
-                    <div className="citizen-code-list-head">
-                      <span>Code</span>
-                      <span>Libelle budgetaire</span>
-                      <span>Categorie</span>
-                      <span>Coefficient</span>
-                      <span>Impact</span>
-                    </div>
-                    {selectedCodeRows.map((mapping) => (
-                      <div key={mapping.id} className="citizen-code-list-row">
-                        <strong>{mapping.budget_codes?.code ?? "-"}</strong>
-                        <span>{mapping.budget_codes?.title_fr ?? "Code budgetaire"}</span>
-                        <em>{mapping.budget_codes?.category || "Non classe"}</em>
-                        <small>{Number(mapping.weight).toFixed(3)}</small>
-                        <small className={mapping.sign === 1 ? "positive" : "negative"}>
-                          {mapping.sign === 1 ? "Positif" : "Negatif"}
-                        </small>
-                      </div>
-                    ))}
-                    {!selectedCodeRows.length && (
-                      <div className="citizen-empty">
-                        Aucun code budgetaire publie pour cet ODD avec les filtres actuels.
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-            </div>
-          </section>
-        )}
-
-        <section className="citizen-insights-grid" id="comparaison">
-          <div className="citizen-client-heading citizen-insight-wide">
-            <p className="module-stat-label">Comparaison et lecture</p>
-            <h3>Comprendre les resultats publics</h3>
-            <span>Les listes ci-dessous aident a comparer les objectifs, les communes et les categories.</span>
-          </div>
-
-          <div className="citizen-insight-panel citizen-insight-wide">
-            <div className="citizen-section-head">
-              <p className="module-stat-label">Lecture publique</p>
-              <h3>Ce que le citoyen peut comprendre rapidement</h3>
-            </div>
-            <div className="citizen-reading-flow">
-              <span>
-                <strong>1. Choisir un ODD</strong>
-                Voir les codes budgetaires municipaux rattaches a l'objectif.
-              </span>
-              <span>
-                <strong>2. Lire les coefficients</strong>
-                Comprendre la part du code retenue dans le calcul de l'ODD.
-              </span>
-              <span>
-                <strong>3. Comparer les resultats</strong>
-                Filtrer par municipalite et par annee pour suivre l'evolution publiee.
-              </span>
-            </div>
-          </div>
-
-          <div className="citizen-insight-panel">
-            <div className="citizen-section-head">
-              <p className="module-stat-label">ODD visibles</p>
-              <h3>Objectifs les plus representes</h3>
-            </div>
-            <div className="citizen-insight-list">
-              {topSdgInsights.map((item) => (
-                <button
-                  key={item.sdg.id}
-                  type="button"
-                  onClick={() => setSelectedSdgId(item.sdg.id)}
-                  className="citizen-insight-row"
-                  style={{ "--sdg-color": item.sdg.color_hex || "#005596" } as React.CSSProperties}
-                >
-                  <span className="citizen-insight-thumb">
-                    <SdgImage sdg={item.sdg} />
-                  </span>
-                  <span>
-                    <strong>ODD {item.sdg.number} - {item.sdg.title_fr}</strong>
-                    <em>{item.codeCount} code(s) budgetaire(s)</em>
-                  </span>
-                  <small>{formatter.format(item.amount)} TND</small>
-                </button>
-              ))}
-              {!topSdgInsights.length && <div className="citizen-empty">Aucune synthese ODD disponible.</div>}
-            </div>
-          </div>
-
-          <div className="citizen-insight-panel">
-            <div className="citizen-section-head">
-              <p className="module-stat-label">Municipalites</p>
-              <h3>Resultats publics par commune</h3>
-            </div>
-            <div className="citizen-mini-table">
-              <div className="citizen-mini-table-head">
-                <span>Municipalite</span>
-                <span>Contribution</span>
-                <span>Score</span>
+                  <button type="button" className={sortMode === "coefficient" ? styles.active : ""} onClick={() => setSortMode("coefficient")}>
+                    Par coefficient
+                  </button>
+                </div>
               </div>
-              {municipalityInsights.map((item) => (
-                <div key={item.name} className="citizen-mini-table-row">
-                  <strong>{item.name}</strong>
-                  <span>{formatter.format(item.amount)} TND</span>
-                  <em>{item.score}% - {item.sdgCount} ODD</em>
+
+              <div className={styles.explorer}>
+                <div className={styles.oddStrip} aria-label="Selection des ODD">
+                  {sdgs.map((sdg) => {
+                    const codeCount = mappingsBySdg.get(sdg.id)?.length ?? 0;
+                    const result = resultsBySdg.get(sdg.id);
+                    const isActive = selectedSdg?.id === sdg.id;
+
+                    return (
+                      <button
+                        key={sdg.id}
+                        type="button"
+                        className={isActive ? `${styles.oddTile} ${styles.active}` : styles.oddTile}
+                        onClick={() => setSelectedSdgId(sdg.id)}
+                        style={{ "--sdg-color": sdg.color_hex || "#45e0e6" } as React.CSSProperties}
+                        aria-pressed={isActive}
+                      >
+                        <span className={styles.oddTileImage}>
+                          <SdgImage sdg={sdg} />
+                        </span>
+                        <span className={styles.oddTileMeta}>
+                          <strong>ODD {sdg.number}</strong>
+                          <em>{sdg.title_fr}</em>
+                          <small>
+                            {codeCount} code(s)
+                            {result ? ` · ${Math.round(result.score / result.count)}% score` : ""}
+                          </small>
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-              ))}
-              {!municipalityInsights.length && (
-                <div className="citizen-empty">Aucune municipalite publiee pour ces filtres.</div>
-              )}
-            </div>
-          </div>
 
-          <div className="citizen-insight-panel citizen-insight-wide">
-            <div className="citizen-section-head">
-              <p className="module-stat-label">Detail de l'ODD selectionne</p>
-              <h3>Repartition des codes par categorie</h3>
-            </div>
-            <div className="citizen-breakdown">
-              {selectedCategoryBreakdown.map((item) => (
-                <div key={item.category} className="citizen-breakdown-row">
-                  <span>
-                    <strong>{item.category}</strong>
-                    <em>{item.count} code(s), coefficient total {item.weight.toFixed(3)}</em>
-                  </span>
-                  <i aria-hidden="true">
-                    <b style={{ width: `${Math.max(8, Math.round((item.count / Math.max(selectedCodeRows.length, 1)) * 100))}%` }} />
-                  </i>
+                <div>
+                  {selectedSdg && (
+                    <>
+                      <div
+                        className={styles.selectedPanel}
+                        style={{ "--sdg-color": selectedSdg.color_hex || "#45e0e6" } as React.CSSProperties}
+                      >
+                        <span className={styles.selectedImage}>
+                          <SdgImage sdg={selectedSdg} />
+                        </span>
+                        <div className={styles.selectedCopy}>
+                          <p className={styles.eyebrow}>Objectif selectionne</p>
+                          <h3>ODD {selectedSdg.number} - {selectedSdg.title_fr}</h3>
+                          <p>{selectedSdg.description || "Codes budgetaires associes a cet objectif."}</p>
+                        </div>
+                        <div className={styles.metricRow} style={{ minWidth: 220 }}>
+                          <div className={styles.metric}>
+                            <span>Codes</span>
+                            <strong>{selectedCodeRows.length}</strong>
+                          </div>
+                          <div className={styles.metric}>
+                            <span>Contribution</span>
+                            <strong>{formatter.format(selectedResult?.amount ?? 0)}</strong>
+                          </div>
+                          <div className={styles.metric}>
+                            <span>Score</span>
+                            <strong>{selectedResult ? `${Math.round(selectedResult.score / selectedResult.count)}%` : "-"}</strong>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className={styles.codeList}>
+                        <div className={styles.codeHead}>
+                          <span>Code</span>
+                          <span>Libelle budgetaire</span>
+                          <span>Categorie</span>
+                          <span>Coefficient</span>
+                          <span>Impact</span>
+                        </div>
+                        {selectedCodeRows.map((mapping) => (
+                          <div key={mapping.id} className={styles.codeRow}>
+                            <strong>{mapping.budget_codes?.code ?? "-"}</strong>
+                            <span>{mapping.budget_codes?.title_fr ?? "Code budgetaire"}</span>
+                            <em>{mapping.budget_codes?.category || "Non classe"}</em>
+                            <small>{Number(mapping.weight).toFixed(3)}</small>
+                            <small className={mapping.sign === 1 ? styles.positive : styles.negative}>
+                              {mapping.sign === 1 ? "Positif" : "Negatif"}
+                            </small>
+                          </div>
+                        ))}
+                        {!selectedCodeRows.length && (
+                          <div className={styles.empty}>
+                            Aucun code budgetaire publie pour cet ODD avec les filtres actuels.
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
                 </div>
-              ))}
-              {!selectedCategoryBreakdown.length && (
-                <div className="citizen-empty">Aucune categorie disponible pour l'ODD selectionne.</div>
-              )}
-            </div>
-          </div>
-        </section>
-
-        <section className="citizen-method" id="methode">
-          <Landmark className="w-5 h-5" />
-          <p>
-            Les donnees affichees sont une lecture budgetaire : elles montrent les codes rattaches aux ODD
-            et les resultats calcules lorsqu'ils existent. Elles ne remplacent pas une evaluation terrain.
-          </p>
-          <Target className="w-5 h-5" />
-          <p>
-            Un ODD peut regrouper plusieurs codes budgetaires. Les coefficients indiquent la part retenue
-            dans le calcul ODD.
-          </p>
-          <BarChart3 className="w-5 h-5" />
-          <p>
-            Les montants et scores dependent des budgets importes, du mapping valide et des calculs publies.
-          </p>
-        </section>
-
-        <section className="citizen-transparency-tools" id="transparence">
-          <div className="citizen-client-heading citizen-transparency-wide">
-            <p className="module-stat-label">Transparence mairie-citoyen</p>
-            <h3>Acces public aux donnees et questions frequentes</h3>
-            <span>Ces elements expliquent ce qui est disponible, ce qui manque et comment reutiliser les donnees.</span>
-          </div>
-
-          <div className="citizen-transparency-panel">
-            <h4>Exports publics</h4>
-            <p>Permettre au citoyen, journaliste ou association de conserver une copie des informations publiees.</p>
-            <div>
-              <button type="button">Exporter la fiche PDF</button>
-              <button type="button">Telecharger les donnees CSV</button>
-              <button type="button">Copier le lien public</button>
-            </div>
-          </div>
-
-          <div className="citizen-transparency-panel">
-            <h4>Ce qui doit rester visible</h4>
-            <ul>
-              <li>Budget prevu et budget realise par municipalite.</li>
-              <li>Taux d'execution et date de derniere mise a jour.</li>
-              <li>Source officielle de chaque publication.</li>
-              <li>Statut des donnees : publie, incomplet ou en attente.</li>
-            </ul>
-          </div>
-
-          <div className="citizen-transparency-panel citizen-transparency-wide">
-            <h4>FAQ citoyen</h4>
-            <div className="citizen-faq-grid">
-              <span>
-                <strong>Est-ce que ces chiffres prouvent que le projet est termine ?</strong>
-                Non. Ils indiquent une lecture budgetaire publiee. L'etat terrain doit etre suivi par la mairie.
-              </span>
-              <span>
-                <strong>Pourquoi un budget est relie a un ODD ?</strong>
-                Parce que ses codes budgetaires sont associes a un objectif avec un coefficient valide.
-              </span>
-              <span>
-                <strong>Que signifie donnees incompletes ?</strong>
-                Certaines lignes, montants ou justificatifs ne sont pas encore publies ou valides.
-              </span>
-              <span>
-                <strong>Comment comparer deux municipalites ?</strong>
-                Utiliser les filtres par annee, ODD et commune, puis comparer les scores et montants publies.
-              </span>
-            </div>
-          </div>
-        </section>
+              </div>
+            </section>
+          </>
+        )}
       </div>
     </DashboardShell>
   );
 }
 
-function CitizenMetric({
+function Metric({
   icon: Icon,
   label,
   value,
@@ -1378,7 +818,7 @@ function CitizenMetric({
   hint?: string;
 }) {
   return (
-    <div className="citizen-metric">
+    <div className={styles.kpi}>
       {Icon && (
         <b>
           <Icon className="w-5 h-5" />
@@ -1407,7 +847,7 @@ function SdgImage({ sdg }: { sdg: Pick<Sdg, "number" | "title_fr" | "color_hex" 
 function getTunisiaMapPosition(name: string, index: number, total: number) {
   const normalized = name
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
 
   const knownPositions: Array<[string, { x: number; y: number }]> = [
@@ -1456,14 +896,14 @@ function getTunisiaRegionId(y: number) {
 }
 
 function getRegionHitStyle(regionId: string) {
-  const styles: Record<string, React.CSSProperties> = {
+  const regionStyles: Record<string, React.CSSProperties> = {
     nord: { left: "27%", top: "4%", width: "49%", height: "30%" },
     centre: { left: "22%", top: "24%", width: "52%", height: "28%" },
     sahel: { left: "55%", top: "18%", width: "28%", height: "35%" },
     sud: { left: "14%", top: "50%", width: "62%", height: "42%" },
   };
 
-  return styles[regionId] ?? styles.nord;
+  return regionStyles[regionId] ?? regionStyles.nord;
 }
 
 function getMunicipalityRealizations({
@@ -1552,23 +992,9 @@ function escapeXml(value: string) {
 }
 
 const sdgFallbackColors: Record<number, string> = {
-  1: "#E5243B",
-  2: "#DDA63A",
-  3: "#4C9F38",
-  4: "#C5192D",
-  5: "#FF3A21",
-  6: "#26BDE2",
-  7: "#FCC30B",
-  8: "#A21942",
-  9: "#FD6925",
-  10: "#DD1367",
-  11: "#FD9D24",
-  12: "#BF8B2E",
-  13: "#3F7E44",
-  14: "#0A97D9",
-  15: "#56C02B",
-  16: "#00689D",
-  17: "#19486A",
+  1: "#E5243B", 2: "#DDA63A", 3: "#4C9F38", 4: "#C5192D", 5: "#FF3A21", 6: "#26BDE2",
+  7: "#FCC30B", 8: "#A21942", 9: "#FD6925", 10: "#DD1367", 11: "#FD9D24", 12: "#BF8B2E",
+  13: "#3F7E44", 14: "#0A97D9", 15: "#56C02B", 16: "#00689D", 17: "#19486A",
 };
 
 const sdgFallbackLabels: Record<number, string> = {

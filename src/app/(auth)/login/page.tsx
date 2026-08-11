@@ -107,9 +107,9 @@ export default function LoginPage() {
         initial={{ opacity: 0, x: -20 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.6, ease: "easeOut" }}
-        className="w-full lg:w-5/12 bg-[#ecf4ff] flex flex-col justify-center px-8 py-12 lg:px-20 xl:px-24 relative z-10 h-full"
+        className="w-full lg:w-5/12 bg-[#ecf4ff] flex flex-col px-8 py-12 lg:px-20 xl:px-24 relative z-10 h-full overflow-y-auto"
       >
-        <div className="flex flex-col items-center justify-center text-center w-full max-w-md mx-auto">
+        <div className="flex flex-col items-center justify-center text-center w-full max-w-md mx-auto my-auto">
 
           {/* HERO LOGO - First Thing Shown */}
           <motion.div
@@ -236,7 +236,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full bg-[#005596] hover:bg-[#00447a] text-white py-3 rounded-xl font-medium text-sm transition-all shadow-md shadow-[#005596]/20 disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full bg-[#2b7fd4] hover:bg-[#57a6e8] text-white py-3 rounded-xl font-medium text-sm transition-all shadow-md shadow-[#2b7fd4]/30 hover:shadow-[0_0_24px_rgba(69,224,230,0.35)] disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {isLoading ? (
                   <span className="flex items-center gap-2">
@@ -269,14 +269,24 @@ export default function LoginPage() {
         initial={{ opacity: 0, x: 20 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.6, ease: "easeOut" }}
-        className="hidden lg:flex w-7/12 h-full bg-[#005596] flex-col justify-center overflow-hidden relative"
+        className="hidden lg:flex w-7/12 h-full flex-col justify-center overflow-hidden relative"
+        style={{ background: "linear-gradient(180deg, #2b7fd4 0%, #1856a6 45%, #0b3062 100%)" }}
       >
-        <div className="absolute inset-0 bg-[#005596]" />
-        <img
-          src="/logo-watermark-transparent.png"
-          alt=""
+        {/* Ambient brand video (shows the lighter gradient while it loads) */}
+        <video
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+          src="/videos/desk-work-loop.mp4"
+          autoPlay
+          loop
+          muted
+          playsInline
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-1/2 w-[520px] max-w-[52vw] -translate-x-1/2 -translate-y-1/2 select-none object-contain opacity-[0.09] brightness-0 invert"
+        />
+        {/* Light brand tint — keeps it cohesive with the ocean palette but bright */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{ background: "linear-gradient(180deg, rgba(43,127,212,0.20) 0%, rgba(11,48,98,0.34) 100%)" }}
         />
       </motion.div>
     </div>

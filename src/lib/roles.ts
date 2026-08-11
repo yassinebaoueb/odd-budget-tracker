@@ -7,11 +7,12 @@ export const roleLabels: Record<AppRole, string> = {
   reader: "Citoyen",
 };
 
+// The global dashboard (/overview) is the landing page for every role.
 export const roleHomePaths: Record<AppRole, string> = {
-  admin: "/admin",
-  analyst: "/analyste",
-  decision_maker: "/decideur",
-  reader: "/citoyen",
+  admin: "/overview",
+  analyst: "/overview",
+  decision_maker: "/overview",
+  reader: "/overview",
 };
 
 export function normalizeRole(role?: string | null): AppRole {

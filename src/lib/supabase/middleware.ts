@@ -113,11 +113,8 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
-    if (hasMunicipality && pathname === '/overview' && role !== 'admin' && role !== 'analyst') {
-      const url = request.nextUrl.clone();
-      url.pathname = roleHomePath;
-      return NextResponse.redirect(url);
-    }
+    // /overview (the global dashboard) is the shared landing page for every
+    // role, so no role is bounced away from it.
 
     if (hasMunicipality && !canAccessPath(role, pathname)) {
       const url = request.nextUrl.clone();

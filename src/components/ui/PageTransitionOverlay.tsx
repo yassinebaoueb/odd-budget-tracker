@@ -1,96 +1,139 @@
 "use client";
 
-import React, { useEffect, useState, Suspense } from "react";
+import { useEffect, useRef, useState, Suspense } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
 
-function PageTransitionContent() {
+/**
+ * Top navigation progress bar.
+ *
+ * Unlike a fixed-timer overlay, this is tied to the *real* navigation:
+ *  - it starts when the user triggers an internal navigation (link click or
+ *    browser back/forward),
+ *  - it trickles toward ~90% while the route is loading,
+ *  - and it only completes (100% → fade out) when the new route actually
+ *    commits (pathname / searchParams change).
+ *
+ * No full-screen backdrop blur — just a thin, GPU-cheap bar at the top.
+ */
+function NavigationBar() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [isNavigating, setIsNavigating] = useState(false);
+
   const [progress, setProgress] = useState(0);
+  const [visible, setVisible] = useState(false);
 
-  // Trigger transition blur when pathname or searchParams change
-  useEffect(() => {
-    setIsNavigating(true);
-    setProgress(45);
+  const activeRef = useRef(false);
+  const trickleRef = useRef<number | null>(null);
+  const hideRef = useRef<number | null>(null);
+  const firstRender = useRef(true);
 
-    const timer1 = setTimeout(() => setProgress(85), 60);
-    const timer2 = setTimeout(() => {
-      setProgress(100);
-      setTimeout(() => {
-        setIsNavigating(false);
-        setProgress(0);
-      }, 100);
+  const clearTrickle = () => {
+    if (trickleRef.current !== null) {
+      window.clearInterval(trickleRef.current);
+      trickleRef.current = null;
+    }
+  };
+
+  const start = () => {
+    if (activeRef.current) return;
+    activeRef.current = true;
+    if (hideRef.current !== null) window.clearTimeout(hideRef.current);
+    setVisible(true);
+    setProgress(12);
+    clearTrickle();
+    // Ease toward 90% so the bar keeps moving while the route loads,
+    // but never "finishes" until the navigation actually commits.
+    trickleRef.current = window.setInterval(() => {
+      setProgress((current) => (current < 90 ? current + (90 - current) * 0.14 : current));
     }, 180);
+  };
 
-    return () => {
-      clearTimeout(timer1);
-      clearTimeout(timer2);
-    };
+  const done = () => {
+    if (!activeRef.current) return;
+    activeRef.current = false;
+    clearTrickle();
+    setProgress(100);
+    hideRef.current = window.setTimeout(() => {
+      setVisible(false);
+      setProgress(0);
+    }, 260);
+  };
+
+  // The route committed → finish the bar. Skips the initial mount.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    done();
   }, [pathname, searchParams]);
 
-  // Intercept link clicks to show blur transition instantly on user click
+  // Start the bar on internal link clicks and on browser back/forward.
   useEffect(() => {
-    const handleAnchorClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      const anchor = target.closest("a");
-
-      if (anchor && anchor.href) {
-        const targetUrl = new URL(anchor.href, window.location.href);
-        const currentUrl = new URL(window.location.href);
-
-        // Only trigger for same-origin internal navigations that change path/search
-        if (
-          targetUrl.origin === currentUrl.origin &&
-          (targetUrl.pathname !== currentUrl.pathname || targetUrl.search !== currentUrl.search) &&
-          !anchor.target &&
-          !e.ctrlKey &&
-          !e.metaKey
-        ) {
-          setIsNavigating(true);
-          setProgress(30);
-        }
+    const onClick = (e: MouseEvent) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const anchor = (e.target as HTMLElement)?.closest?.("a");
+      if (!anchor || anchor.target || anchor.hasAttribute("download")) return;
+      const href = anchor.getAttribute("href");
+      if (!href) return;
+      let url: URL;
+      try {
+        url = new URL(href, window.location.href);
+      } catch {
+        return;
       }
+      if (url.origin !== window.location.origin) return;
+      // Ignore pure hash / same-URL clicks (in-page scrolling).
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      start();
     };
 
-    document.addEventListener("click", handleAnchorClick);
-    return () => document.removeEventListener("click", handleAnchorClick);
+    const onPopState = () => start();
+
+    // Capture phase so we register the intent before other handlers run.
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("popstate", onPopState);
+      clearTrickle();
+      if (hideRef.current !== null) window.clearTimeout(hideRef.current);
+    };
   }, []);
 
   return (
-    <AnimatePresence mode="wait">
-      {isNavigating && (
-        <motion.div
-          key="page-blur-transition"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15, ease: "easeInOut" }}
-          className="fixed inset-0 z-[99999] bg-white/15 dark:bg-slate-950/15 backdrop-blur-md select-none pointer-events-auto"
-        >
-          {/* Top Slim Progress Line — Ultra Simple & Fast */}
-          <div className="absolute top-0 left-0 right-0 h-1 bg-transparent overflow-hidden">
-            <motion.div
-              className="h-full bg-gradient-to-r from-blue-600 via-sky-400 to-indigo-500 shadow-sm"
-              initial={{ width: "0%" }}
-              animate={{ width: `${progress}%` }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
-            />
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <div
+      aria-hidden="true"
+      style={{
+        position: "fixed",
+        top: 0,
+        left: 0,
+        right: 0,
+        height: 3,
+        zIndex: 99999,
+        pointerEvents: "none",
+        opacity: visible ? 1 : 0,
+        transition: "opacity 220ms ease",
+      }}
+    >
+      <div
+        style={{
+          height: "100%",
+          width: `${progress}%`,
+          background: "linear-gradient(90deg, #2563eb, #38bdf8 55%, #6366f1)",
+          boxShadow: "0 0 10px rgba(56, 189, 248, 0.55)",
+          borderRadius: "0 2px 2px 0",
+          transition: "width 200ms ease",
+        }}
+      />
+    </div>
   );
 }
 
 export function PageTransitionOverlay() {
   return (
     <Suspense fallback={null}>
-      <PageTransitionContent />
+      <NavigationBar />
     </Suspense>
   );
 }
-
-
-

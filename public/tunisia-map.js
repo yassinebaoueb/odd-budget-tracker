@@ -108,7 +108,10 @@
     render() {
       const d3 = window.d3, topojson = window.topojson;
       const w = this.clientWidth || 520;
-      const h = Math.max(440, Math.round(w * 0.95));
+      if (!this.clientWidth) { requestAnimationFrame(() => this.render()); return; }
+      // Portrait box — Tunisia is tall & narrow, so a portrait aspect lets the
+      // country fill the frame instead of floating in a wide landscape box.
+      const h = Math.max(440, Math.round(w * 1.72));
       if (this._svg) this._svg.remove();
 
       const countries = topojson.feature(this._topo, this._topo.objects.countries);
@@ -119,6 +122,7 @@
       svg.setAttribute("width", w);
       svg.setAttribute("height", h);
       svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+      svg.setAttribute("preserveAspectRatio", "xMinYMid meet");
       svg.style.cssText = "display:block; overflow:visible;";
       this._svg = svg;
       this._wrap.insertBefore(svg, this._tip);
@@ -132,21 +136,20 @@
         '<feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#0b1b2b" flood-opacity="0.16"/></filter>';
       svg.appendChild(defs);
 
-      const projection = d3.geoMercator().fitExtent([[26, 26], [w - 26, h - 26]], tn);
+      const projection = d3.geoMercator().fitExtent([[16, 14], [w - 16, h - 14]], tn);
       const path = d3.geoPath(projection);
 
       const shape = document.createElementNS(SVGNS, "path");
       shape.setAttribute("d", path(tn));
-      shape.setAttribute("fill", "url(#tmFill)");
-      shape.setAttribute("stroke", "#005596");
+      shape.setAttribute("fill", "none");
+      shape.setAttribute("stroke", "rgba(125,211,252,0.85)");
       shape.setAttribute("stroke-width", "1.4");
       shape.setAttribute("stroke-linejoin", "round");
-      shape.setAttribute("filter", "url(#tmShadow)");
-      const len = 2600;
+      svg.appendChild(shape);
+      const len = (shape.getTotalLength && shape.getTotalLength()) || 3200;
       shape.style.strokeDasharray = len;
       shape.style.strokeDashoffset = len;
       shape.style.animation = "tmDash 2.2s cubic-bezier(0.22,0.68,0.24,1) forwards";
-      svg.appendChild(shape);
 
       const g = document.createElementNS(SVGNS, "g");
       svg.appendChild(g);

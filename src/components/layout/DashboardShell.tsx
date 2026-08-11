@@ -11,11 +11,9 @@ import {
   BarChart3,
   Building2,
   Code2,
-  Eye,
   FileDown,
   FileSpreadsheet,
   LogOut,
-  ShieldCheck,
   LineChart,
   Target,
   UsersRound,
@@ -28,7 +26,8 @@ import {
   Network,
   Sun,
 } from "lucide-react";
-import { roleLabels, type AppRole } from "@/lib/roles";
+import { normalizeRole, roleLabels, type AppRole } from "@/lib/roles";
+import { useAuth } from "@/hooks/useAuth";
 import { useI18n } from "@/lib/i18n";
 import { motion } from "framer-motion";
 
@@ -71,38 +70,44 @@ const categoryTranslationKeys: Record<CategoryId, string> = {
   analytics: "nav.analytics",
 };
 
+// Sidebar section title shown above the module list, per role. Replaces the
+// generic "Modules" label: each role's identity (its former home page) becomes
+// a plain title here rather than a separate clickable module.
+const sectionTitleByRole: Record<AppRole, { key: string; label: string }> = {
+  admin: { key: "nav.admin-home", label: "Pilotage admin" },
+  analyst: { key: "nav.analyst-home", label: "Espace analyste" },
+  decision_maker: { key: "nav.decision-home", label: "Décision locale" },
+  reader: { key: "nav.citizen-home", label: "Transparence citoyenne" },
+};
+
 const navItemsByRole = {
   admin: [
-    { href: "/admin", label: "Pilotage admin", key: "admin-home", icon: ShieldCheck, category: "home" as CategoryId },
-    { href: "/admin/users", label: "Utilisateurs", key: "admin-users", icon: UsersRound, category: "home" as CategoryId },
+    { href: "/overview", label: "Dashboard global", key: "overview", icon: BarChart3, category: "home" as CategoryId },
     { href: "/municipalities", label: "Municipalités", key: "municipalities", icon: Building2, category: "data" as CategoryId },
     { href: "/imports", label: "Imports Excel", key: "imports", icon: FileSpreadsheet, category: "data" as CategoryId },
     { href: "/budget-codes", label: "Codes budgétaires", key: "budget-codes", icon: Code2, category: "data" as CategoryId },
     { href: "/sdg-mapping", label: "Mapping ODD", key: "sdg-mapping", icon: Target, category: "engine" as CategoryId },
     { href: "/results", label: "Calculs", key: "results", icon: LineChart, category: "engine" as CategoryId },
     { href: "/cartographie", label: "Cartographie", key: "cartographie", icon: Network, category: "analytics" as CategoryId },
-    { href: "/overview", label: "Dashboard global", key: "overview", icon: BarChart3, category: "analytics" as CategoryId },
     { href: "/reports", label: "Rapports", key: "reports", icon: FileDown, category: "analytics" as CategoryId },
+    { href: "/admin/users", label: "Utilisateurs", key: "admin-users", icon: UsersRound, category: "home" as CategoryId },
   ],
   analyst: [
-    { href: "/analyste", label: "Espace analyste", key: "analyst-home", icon: BarChart3, category: "home" as CategoryId },
+    { href: "/overview", label: "Dashboard global", key: "overview", icon: BarChart3, category: "home" as CategoryId },
     { href: "/imports", label: "Imports Excel", key: "imports", icon: FileSpreadsheet, category: "data" as CategoryId },
     { href: "/sdg-mapping", label: "Mapping ODD", key: "sdg-mapping", icon: Target, category: "engine" as CategoryId },
     { href: "/results", label: "Calculs", key: "results", icon: LineChart, category: "engine" as CategoryId },
     { href: "/cartographie", label: "Cartographie", key: "cartographie", icon: Network, category: "analytics" as CategoryId },
-    { href: "/overview", label: "Analyse ODD", key: "overview", icon: BarChart3, category: "analytics" as CategoryId },
     { href: "/reports", label: "Rapports", key: "reports", icon: FileDown, category: "analytics" as CategoryId },
   ],
   decision_maker: [
-    { href: "/decideur", label: "Décision locale", key: "decision-home", icon: UsersRound, category: "home" as CategoryId },
+    { href: "/overview", label: "Dashboard global", key: "overview", icon: BarChart3, category: "home" as CategoryId },
     { href: "/cartographie", label: "Cartographie", key: "cartographie", icon: Network, category: "analytics" as CategoryId },
-    { href: "/overview", label: "Dashboard public", key: "overview", icon: BarChart3, category: "analytics" as CategoryId },
     { href: "/reports", label: "Rapports publics", key: "reports", icon: FileDown, category: "analytics" as CategoryId },
   ],
   reader: [
-    { href: "/citoyen", label: "Espace citoyen", key: "citizen-home", icon: Eye, category: "home" as CategoryId },
+    { href: "/overview", label: "Dashboard global", key: "overview", icon: BarChart3, category: "home" as CategoryId },
     { href: "/cartographie", label: "Cartographie", key: "cartographie", icon: Network, category: "analytics" as CategoryId },
-    { href: "/overview", label: "Dashboard public", key: "overview", icon: BarChart3, category: "analytics" as CategoryId },
     { href: "/reports", label: "Rapports publics", key: "reports", icon: FileDown, category: "analytics" as CategoryId },
   ],
 } as const;
@@ -115,9 +120,16 @@ export default function DashboardShell({
   role = "analyst",
   children,
 }: DashboardShellProps) {
-  const navItems = navItemsByRole[role];
+  // Single source of truth for the sidebar: the signed-in user's real role from
+  // Supabase Auth — never the per-page `role` prop, which pages pass
+  // inconsistently (some hardcode it, some omit it and fall back to a default).
+  // The prop is only an initial hint until the session-backed role resolves.
+  const { profile } = useAuth();
+  const effectiveRole: AppRole = profile?.role ? normalizeRole(profile.role) : role;
+
+  const navItems = navItemsByRole[effectiveRole];
   const { t, dir } = useI18n();
-  const resolvedBadge = badge ?? t(`roles.${role}`, roleLabels[role]);
+  const resolvedBadge = badge ?? t(`roles.${effectiveRole}`, roleLabels[effectiveRole]);
 
   const activeItem = navItems.find((item) => item.key === active) || navItems[0];
   const activeCategory = activeItem.category;
@@ -174,10 +186,11 @@ export default function DashboardShell({
             </Link>
           </div>
 
-          {/* Primary Navigation */}
-          <div className="flex-1 overflow-visible py-6">
+          {/* Primary Navigation — scrolls internally so the logout button
+              below stays pinned and visible even when the list is long (admin). */}
+          <div className="flex-1 min-h-0 overflow-y-auto py-6">
             <div className="px-5 mb-3 hidden md:block">
-              <p className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? "text-slate-500" : "text-slate-400"}`}>{t("nav.modules")}</p>
+              <p className={`text-[11px] font-bold uppercase tracking-wider ${isDark ? "text-slate-300" : "text-slate-600"}`}>{t(sectionTitleByRole[effectiveRole].key, sectionTitleByRole[effectiveRole].label)}</p>
             </div>
             <nav className="space-y-1.5 px-3 md:px-4">
               {navItems.map((item) => {
@@ -280,7 +293,7 @@ export default function DashboardShell({
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             <LanguageToggle compact />
-            {(role === "admin" || role === "analyst") && <NotificationBell role={role} />}
+            {(effectiveRole === "admin" || effectiveRole === "analyst") && <NotificationBell role={effectiveRole} />}
             <div className="px-3 py-1.5 bg-blue-50 text-[#005596] rounded-full text-xs font-semibold border border-blue-100 flex items-center gap-2 shadow-sm">
               <div className="w-1.5 h-1.5 rounded-full bg-[#005596]" />
               {resolvedBadge}
