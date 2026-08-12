@@ -7,6 +7,7 @@ type BudgetLine = {
   budget_code_id: string | null;
   amount_planned: number | null;
   amount_realized: number | null;
+  is_matched: boolean;
 };
 
 type Mapping = {
@@ -58,11 +59,13 @@ export async function POST(request: NextRequest) {
     const adminClient = createAdminClient();
     const method = body.method ?? "weighted";
 
+    // Only budget lines from VALIDATED imports feed the calculation.
     const { data: linesData, error: linesError } = await adminClient
       .from("budget_lines")
-      .select("id, budget_code_id, amount_planned, amount_realized")
+      .select("id, budget_code_id, amount_planned, amount_realized, is_matched, budget_imports!inner(status)")
       .eq("municipality_id", body.municipality_id)
-      .eq("year", body.year);
+      .eq("year", body.year)
+      .eq("budget_imports.status", "validated");
 
     if (linesError) {
       return NextResponse.json(
@@ -71,23 +74,35 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const lines = (linesData ?? []) as unknown as BudgetLine[];
+    // All validated lines drive the total budget; only matched lines (linked to a
+    // budget code) contribute to the ODD scoring.
+    const allLines = (linesData ?? []) as unknown as BudgetLine[];
+    const matchedLines = allLines.filter((line) => line.is_matched && line.budget_code_id);
     const codeIds = Array.from(
-      new Set(lines.map((line) => line.budget_code_id).filter(Boolean) as string[])
+      new Set(matchedLines.map((line) => line.budget_code_id).filter(Boolean) as string[])
     );
 
-    if (!lines.length || !codeIds.length) {
+    if (!allLines.length) {
+      return NextResponse.json(
+        { status: "error", message: "No validated budget lines found for this municipality/year" },
+        { status: 400 }
+      );
+    }
+
+    if (!matchedLines.length || !codeIds.length) {
       return NextResponse.json(
         { status: "error", message: "No matched budget lines found for this municipality/year" },
         { status: 400 }
       );
     }
 
+    // Only mappings of ACTIVE budget codes, and only validated mappings, count.
     const { data: mappingsData, error: mappingsError } = await adminClient
       .from("budget_code_sdg_mapping")
-      .select("budget_code_id, sdg_id, sign, weight")
+      .select("budget_code_id, sdg_id, sign, weight, budget_codes!inner(is_active)")
       .in("budget_code_id", codeIds)
-      .eq("status", "validated");
+      .eq("status", "validated")
+      .eq("budget_codes.is_active", true);
 
     if (mappingsError) {
       return NextResponse.json(
@@ -104,8 +119,11 @@ export async function POST(request: NextRequest) {
       mappingsByCode.set(mapping.budget_code_id, current);
     });
 
-    const totalBudget = lines.reduce((total, line) => {
-      const amount = Number(line.amount_realized ?? line.amount_planned ?? 0);
+    // Total budget = sum of ALL validated planned amounts (matched or not) so the
+    // percentage stays relative to the full budget. amount_planned (prévisionnel)
+    // is the source of truth; amount_realized is only a fallback when planned is null.
+    const totalBudget = allLines.reduce((total, line) => {
+      const amount = Number(line.amount_planned ?? line.amount_realized ?? 0);
       return total + Math.max(0, amount);
     }, 0);
 
@@ -115,10 +133,10 @@ export async function POST(request: NextRequest) {
     >();
     const uniqueMappedLineIds = new Set<string>();
 
-    lines.forEach((line) => {
+    matchedLines.forEach((line) => {
       if (!line.budget_code_id) return;
       const lineMappings = mappingsByCode.get(line.budget_code_id) ?? [];
-      const baseAmount = Math.max(0, Number(line.amount_realized ?? line.amount_planned ?? 0));
+      const baseAmount = Math.max(0, Number(line.amount_planned ?? line.amount_realized ?? 0));
 
       lineMappings.forEach((mapping) => {
         const totals = totalsBySdg.get(mapping.sdg_id) ?? {
@@ -126,8 +144,7 @@ export async function POST(request: NextRequest) {
           negative: 0,
           mappedLines: new Set<string>(),
         };
-        const coefficient = method === "simple" ? 1 : Number(mapping.weight || 1);
-        const weightedAmount = baseAmount * coefficient;
+        const weightedAmount = baseAmount * Number(mapping.weight || 1);
 
         if (mapping.sign === -1) {
           totals.negative += weightedAmount;
@@ -184,7 +201,7 @@ export async function POST(request: NextRequest) {
       municipality_id: body.municipality_id,
       year: body.year,
       status: "completed",
-      total_lines_processed: lines.length,
+      total_lines_processed: allLines.length,
       total_lines_mapped: uniqueMappedLineIds.size,
       total_budget_amount: Number(totalBudget.toFixed(3)),
       calculation_method: method,
@@ -196,7 +213,7 @@ export async function POST(request: NextRequest) {
       status: "success",
       message: "Calculation completed",
       summary: {
-        total_lines_processed: lines.length,
+        total_lines_processed: allLines.length,
         total_lines_mapped: uniqueMappedLineIds.size,
         total_sdgs: rows.length,
         total_budget: Number(totalBudget.toFixed(3)),

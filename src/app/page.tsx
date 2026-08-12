@@ -519,23 +519,8 @@ export default function Home() {
   }, [router]);
 
   useEffect(() => {
-    // Fonts (Poppins / Mulish / Space Mono) — nearest-match to the handoff.
-    if (!document.getElementById('odd-fonts')) {
-      const l = document.createElement('link');
-      l.id = 'odd-fonts';
-      l.rel = 'stylesheet';
-      l.href =
-        'https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Mulish:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap';
-      document.head.appendChild(l);
-    }
-    // Design tokens + keyframes + responsive/hover rules.
-    if (!document.getElementById('odd-tokens')) {
-      const st = document.createElement('style');
-      st.id = 'odd-tokens';
-      st.textContent = TOKENS;
-      document.head.appendChild(st);
-    }
-
+    // Fonts + design tokens are server-rendered in the JSX below, so they are
+    // present on the very first paint — no flash of unstyled content.
     let cancelled = false;
 
     // Interactive Tunisia map — d3 + topojson from CDN, then the web component.
@@ -781,5 +766,16 @@ export default function Home() {
     };
   }, []);
 
-  return <div ref={hostRef} dangerouslySetInnerHTML={{ __html: HTML }} />;
+  return (
+    <>
+      {/* Server-rendered so the tokens (CSS variables) and fonts exist on the
+          first paint — this is what prevents the unstyled-HTML flash. */}
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Mulish:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap"
+      />
+      <style id="odd-tokens" dangerouslySetInnerHTML={{ __html: TOKENS }} />
+      <div ref={hostRef} dangerouslySetInnerHTML={{ __html: HTML }} />
+    </>
+  );
 }

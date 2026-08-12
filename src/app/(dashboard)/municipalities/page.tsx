@@ -32,14 +32,31 @@ type Municipality = {
   isActive: boolean;
 };
 
-
-
 type MunicipalityForm = {
   nameFr: string;
   nameAr: string;
   governorate: string;
   code: string;
   population: string;
+};
+
+type RawMunicipalityItem = {
+  id: string;
+  name_fr: string | null;
+  name_ar: string | null;
+  governorate_id: number;
+  municipality_code: string | null;
+  population: number | null;
+  is_active: boolean | null;
+  governorates: { name_fr: string } | null;
+};
+
+type PopulationSourceItem = {
+  population?: number | string | null;
+  municipality_code?: string | null;
+  id?: string;
+  name_fr?: string | null;
+  name_ar?: string | null;
 };
 
 const emptyForm: MunicipalityForm = {
@@ -116,7 +133,7 @@ const AR_TO_FR_MAP: Record<string, { fr: string; gov: string }> = {
   "طبرقة": { fr: "Tabarka", gov: "Jendouba" },
   "عين دراهم": { fr: "Aïn Draham", gov: "Jendouba" },
   "الكاف": { fr: "Le Kef", gov: "Le Kef" },
-  "سوسة": { fr: "Sousse", gov: "Sousse text-slate-800" },
+  "سوسة": { fr: "Sousse", gov: "Sousse" },
   "أكودة": { fr: "Akouda", gov: "Sousse" },
   "المنستير": { fr: "Monastir", gov: "Monastir" },
   "المهدية": { fr: "Mahdia", gov: "Mahdia" },
@@ -135,8 +152,7 @@ const AR_TO_FR_MAP: Record<string, { fr: string; gov: string }> = {
   "قبلي": { fr: "Kebili", gov: "Kebili" },
 };
 
-function getRealisticPopulation(item: any): number {
-
+function getRealisticPopulation(item: PopulationSourceItem): number {
   if (item.population && Number(item.population) > 0) {
     return Number(item.population);
   }
@@ -170,9 +186,9 @@ function getRealisticPopulation(item: any): number {
 
 const formatter = new Intl.NumberFormat("fr-FR");
 
-
 export default function MunicipalitiesPage() {
   const [municipalities, setMunicipalities] = useState<Municipality[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [governorate, setGovernorate] = useState("Tous");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -187,44 +203,65 @@ export default function MunicipalitiesPage() {
 
   useEffect(() => {
     const loadMunicipalitiesFromDb = async () => {
-      const supabase = createClient();
-      const { data: municipalitiesData } = await (supabase as any)
-        .from("municipalities")
-        .select(
-          "id, name_fr, name_ar, governorate_id, municipality_code, population, is_active, governorates(name_fr)"
-        )
-        .order("created_at", { ascending: false });
+      setIsLoading(true);
+      try {
+        const supabase = createClient();
+        const { data, error: dbError } = await supabase
+          .from("municipalities")
+          .select(
+            "id, name_fr, name_ar, governorate_id, municipality_code, population, is_active, governorates(name_fr)"
+          )
+          .order("created_at", { ascending: false });
 
-      if (municipalitiesData && municipalitiesData.length > 0) {
-        const mapped = municipalitiesData.map((item: any) => {
-          const arName = item.name_ar ?? "";
-          const mappedInfo = AR_TO_FR_MAP[arName];
-          const frName = item.name_fr || mappedInfo?.fr || arName || "Municipalité";
-          const govName = item.governorates?.name_fr || mappedInfo?.gov || "Tunisie";
+        if (dbError) {
+          console.error("Erreur Supabase lors du chargement des municipalités:", dbError.message);
+          toast.error("Erreur lors du chargement des municipalités.");
+          setIsLoading(false);
+          return;
+        }
 
-          const pop =
-            item.population && Number(item.population) > 0
-              ? Number(item.population)
-              : getRealisticPopulation(item);
+        if (data) {
+          const municipalitiesData = data as unknown as RawMunicipalityItem[];
+          const mapped: Municipality[] = municipalitiesData.map((item) => {
+            const arName = item.name_ar ?? "";
+            const mappedInfo = AR_TO_FR_MAP[arName];
+            const frName = item.name_fr || mappedInfo?.fr || arName || "Municipalité";
+            const govName = item.governorates?.name_fr || mappedInfo?.gov || "Tunisie";
 
-          return {
-            id: item.id,
-            nameFr: frName,
-            nameAr: arName || "-",
-            governorate: govName,
-            code: item.municipality_code ?? `MUN-${item.id.substring(0, 3)}`,
-            population: pop,
-            isActive: Boolean(item.is_active ?? true),
-          };
-        });
+            const pop =
+              item.population && Number(item.population) > 0
+                ? Number(item.population)
+                : getRealisticPopulation({
+                    population: item.population,
+                    municipality_code: item.municipality_code,
+                    id: item.id,
+                    name_fr: item.name_fr,
+                    name_ar: item.name_ar,
+                  });
 
-        setMunicipalities(mapped);
+            return {
+              id: item.id,
+              nameFr: frName,
+              nameAr: arName || "-",
+              governorate: govName,
+              code: item.municipality_code ?? `MUN-${item.id.substring(0, 3)}`,
+              population: pop,
+              isActive: Boolean(item.is_active ?? true),
+            };
+          });
+
+          setMunicipalities(mapped);
+        }
+      } catch (err) {
+        console.error("Erreur lors du chargement des municipalités:", err);
+        toast.error("Impossible de récupérer la liste des municipalités.");
+      } finally {
+        setIsLoading(false);
       }
     };
 
     loadMunicipalitiesFromDb();
   }, []);
-
 
   const filteredMunicipalities = useMemo(() => {
     return municipalities.filter((m) => {
@@ -458,81 +495,104 @@ export default function MunicipalitiesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                  {paginatedMunicipalities.map((muni) => (
-                    <tr
-                      key={muni.id}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition group"
-                    >
-                      <td className="p-3.5">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 font-bold flex items-center justify-center shrink-0">
-                            {muni.nameFr.substring(0, 2).toUpperCase()}
+                  {isLoading ? (
+                    Array.from({ length: 5 }).map((_, idx) => (
+                      <tr key={`skeleton-${idx}`} className="animate-pulse">
+                        <td className="p-3.5">
+                          <div className="h-8 w-36 bg-slate-200 dark:bg-slate-800 rounded-lg" />
+                        </td>
+                        <td className="p-3.5">
+                          <div className="h-5 w-24 bg-slate-200 dark:bg-slate-800 rounded-lg" />
+                        </td>
+                        <td className="p-3.5">
+                          <div className="h-5 w-20 bg-slate-200 dark:bg-slate-800 rounded-lg" />
+                        </td>
+                        <td className="p-3.5">
+                          <div className="h-5 w-16 bg-slate-200 dark:bg-slate-800 rounded-lg" />
+                        </td>
+                        <td className="p-3.5 text-center">
+                          <div className="h-5 w-12 mx-auto bg-slate-200 dark:bg-slate-800 rounded-full" />
+                        </td>
+                        <td className="p-3.5 text-right">
+                          <div className="h-5 w-12 ml-auto bg-slate-200 dark:bg-slate-800 rounded-lg" />
+                        </td>
+                      </tr>
+                    ))
+                  ) : paginatedMunicipalities.length > 0 ? (
+                    paginatedMunicipalities.map((muni) => (
+                      <tr
+                        key={muni.id}
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition group"
+                      >
+                        <td className="p-3.5">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 font-bold flex items-center justify-center shrink-0">
+                              {muni.nameFr.substring(0, 2).toUpperCase()}
+                            </div>
+                            <div>
+                              <p className="font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">
+                                {muni.nameFr}
+                              </p>
+                              {muni.nameAr !== "-" && (
+                                <span className="text-[11px] text-slate-400 font-arabic block">
+                                  {muni.nameAr}
+                                </span>
+                              )}
+                            </div>
                           </div>
-                          <div>
-                            <p className="font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">
-                              {muni.nameFr}
-                            </p>
-                            {muni.nameAr !== "-" && (
-                              <span className="text-[11px] text-slate-400 font-arabic block">
-                                {muni.nameAr}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </td>
+                        </td>
 
-                      <td className="p-3.5 font-medium text-slate-700 dark:text-slate-300">
-                        {muni.governorate}
-                      </td>
+                        <td className="p-3.5 font-medium text-slate-700 dark:text-slate-300">
+                          {muni.governorate}
+                        </td>
 
-                      <td className="p-3.5 font-mono">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold border border-slate-200 dark:border-slate-700">
-                          {muni.code}
-                        </span>
-                      </td>
+                        <td className="p-3.5 font-mono">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold border border-slate-200 dark:border-slate-700">
+                            {muni.code}
+                          </span>
+                        </td>
 
-                      <td className="p-3.5 font-mono text-slate-700 dark:text-slate-300">
-                        {muni.population > 0 ? formatter.format(muni.population) : "-"}
-                      </td>
+                        <td className="p-3.5 font-mono text-slate-700 dark:text-slate-300">
+                          {muni.population > 0 ? formatter.format(muni.population) : "-"}
+                        </td>
 
-                      <td className="p-3.5 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleActive(muni.id)}
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
-                            muni.isActive
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20"
-                              : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400"
-                          }`}
-                        >
-                          {muni.isActive ? "Actif" : "Inactif"}
-                        </button>
-                      </td>
-
-                      <td className="p-3.5 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <td className="p-3.5 text-center">
                           <button
                             type="button"
-                            onClick={() => handleOpenAddModal(muni)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                            title="Modifier"
+                            onClick={() => handleToggleActive(muni.id)}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                              muni.isActive
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20"
+                                : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400"
+                            }`}
                           >
-                            <Pencil className="w-4 h-4" />
+                            {muni.isActive ? "Actif" : "Inactif"}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(muni.id)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                            title="Supprimer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
 
-                  {paginatedMunicipalities.length === 0 && (
+                        <td className="p-3.5 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenAddModal(muni)}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                              title="Modifier"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(muni.id)}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                              title="Supprimer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
                     <tr>
                       <td colSpan={6} className="p-8 text-center text-slate-500">
                         Aucune municipalité ne correspond à votre recherche.
