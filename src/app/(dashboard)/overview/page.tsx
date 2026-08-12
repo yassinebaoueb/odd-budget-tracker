@@ -16,7 +16,6 @@ import {
   Layers,
   ArrowUpRight,
   Calculator,
-  Compass,
   PieChart,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +27,8 @@ type ResultRow = {
   municipality_id: string;
   year: number;
   sdg_id: number;
+  total_positive_amount: number;
+  total_negative_amount: number;
   net_amount: number;
   total_budget: number;
   percentage_of_budget: number;
@@ -81,14 +82,33 @@ export default function OverviewPage() {
   }, [results, selectedMunicipality, selectedYear]);
 
   const summary = useMemo(() => {
-    const totalBudget = Math.max(...filteredResults.map((result) => Number(result.total_budget)), 0);
-    const netAmount = filteredResults.reduce((total, result) => total + Number(result.net_amount), 0);
-    const averageScore = filteredResults.length
-      ? Math.round(filteredResults.reduce((total, result) => total + Number(result.score), 0) / filteredResults.length)
-      : 0;
+    const byMunicipalityYear = new Map<
+      string,
+      { totalBudget: number; linkedOddBudget: number }
+    >();
+
+    filteredResults.forEach((result) => {
+      const key = `${result.municipality_id}-${result.year}`;
+      const current = byMunicipalityYear.get(key) ?? {
+        totalBudget: 0,
+        linkedOddBudget: 0,
+      };
+
+      current.totalBudget = Math.max(current.totalBudget, Number(result.total_budget) || 0);
+      current.linkedOddBudget += Math.max(0, Number(result.total_positive_amount) || 0);
+      byMunicipalityYear.set(key, current);
+    });
+
+    const groups = Array.from(byMunicipalityYear.values());
+    const totalBudget = groups.reduce((total, group) => total + group.totalBudget, 0);
+    const linkedOddBudget = groups.reduce(
+      (total, group) => total + Math.min(group.linkedOddBudget, group.totalBudget),
+      0
+    );
+    const globalScore = totalBudget > 0 ? Math.round((linkedOddBudget / totalBudget) * 100) : 0;
     const municipalitiesCovered = new Set(filteredResults.map((result) => result.municipality_id)).size;
 
-    return { totalBudget, netAmount, averageScore, municipalitiesCovered };
+    return { totalBudget, linkedOddBudget, globalScore, municipalitiesCovered };
   }, [filteredResults]);
 
   const topSdgs = useMemo(() => {
@@ -122,25 +142,47 @@ export default function OverviewPage() {
   const municipalityScores = useMemo(() => {
     const byMunicipality = new Map<
       string,
-      { id: string; name: string; gov: string; budget: number; score: number; count: number }
+      {
+        id: string;
+        name: string;
+        gov: string;
+        budgetsByYear: Map<number, number>;
+        linkedOddBudgetByYear: Map<number, number>;
+      }
     >();
 
     filteredResults.forEach((result) => {
       const current = byMunicipality.get(result.municipality_id) ?? {
         id: result.municipality_id,
-        name: result.municipalities?.name_fr ?? "Municipalité",
+        name: result.municipalities?.name_fr ?? "Municipalite",
         gov: result.municipalities?.governorates?.name_fr ?? "Tunisie",
-        budget: Number(result.total_budget),
-        score: 0,
-        count: 0,
+        budgetsByYear: new Map<number, number>(),
+        linkedOddBudgetByYear: new Map<number, number>(),
       };
-      current.score += Number(result.score);
-      current.count += 1;
+      const currentYearBudget = current.budgetsByYear.get(result.year) ?? 0;
+      current.budgetsByYear.set(result.year, Math.max(currentYearBudget, Number(result.total_budget) || 0));
+      const currentLinkedBudget = current.linkedOddBudgetByYear.get(result.year) ?? 0;
+      current.linkedOddBudgetByYear.set(
+        result.year,
+        currentLinkedBudget + Math.max(0, Number(result.total_positive_amount) || 0)
+      );
       byMunicipality.set(result.municipality_id, current);
     });
 
     return Array.from(byMunicipality.values())
-      .map((item) => ({ ...item, score: item.count ? Math.round(item.score / item.count) : 0 }))
+      .map((item) => {
+        const budget = Array.from(item.budgetsByYear.values()).reduce((total, value) => total + value, 0);
+        const linkedOddBudget = Array.from(item.linkedOddBudgetByYear.entries()).reduce(
+          (total, [year, value]) => total + Math.min(value, item.budgetsByYear.get(year) ?? 0),
+          0
+        );
+
+        return {
+          ...item,
+          budget,
+          score: budget > 0 ? Math.round((linkedOddBudget / budget) * 100) : 0,
+        };
+      })
       .sort((a, b) => b.score - a.score);
   }, [filteredResults]);
 
@@ -159,7 +201,7 @@ export default function OverviewPage() {
         supabase
           .from("sdg_results")
           .select(
-            "municipality_id, year, sdg_id, net_amount, total_budget, percentage_of_budget, score, sdgs(number, title_fr, color_hex), municipalities(name_fr, governorates(name_fr))"
+            "municipality_id, year, sdg_id, total_positive_amount, total_negative_amount, net_amount, total_budget, percentage_of_budget, score, sdgs(number, title_fr, color_hex), municipalities(name_fr, governorates(name_fr))"
           )
           .order("year", { ascending: false }),
       ]);
@@ -181,58 +223,46 @@ export default function OverviewPage() {
   return (
     <DashboardShell
       active="overview"
-      title="Tableau de Bord Global ODD"
-      subtitle="Plateforme d'analyse et de pilotage de l'engagement budgétaire des municipalités tunisiennes"
+      title="Dashboard global"
+      subtitle="Suivi simple des budgets municipaux par ODD"
       role={role}
-      badge="Executive Dashboard"
+      badge="Dashboard"
     >
-      <div className="space-y-6 pb-12">
-        {/* Hero Header Card - Designed for WOW effect in both White and Dark mode */}
+      <div className="space-y-5 pb-10">
         <motion.div
           initial={{ opacity: 0, y: -15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-blue-700 via-indigo-600 to-slate-900 border border-blue-500/20 p-8 shadow-2xl text-white"
+          className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
         >
-          <div className="absolute -top-24 -right-24 w-96 h-96 bg-white/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-blue-400/10 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white text-xs font-semibold">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                Intelligence & Analyse Financière ODD
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-2 max-w-3xl">
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                Suivi ODD
               </div>
-              <h1 className="text-2xl lg:text-3xl font-black text-white tracking-tight">
-                Pilotage Stratégique des Budgets Municipaux
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 lg:text-3xl">
+                Dashboard des budgets municipaux
               </h1>
-              <p className="text-sm text-blue-100/90 leading-relaxed">
-                Visualisez la répartition des investissements publics tunisiens selon les 17 Objectifs de Développement Durable (ODD) des Nations Unies.
+              <p className="text-sm leading-6 text-slate-600">
+                Suivez les montants calcules par ODD, les communes couvertes et les priorites budgetaires publiees.
               </p>
             </div>
 
-            {/* Quick Action Navigation Buttons */}
             <div className="flex items-center gap-3 flex-wrap">
               <Link
                 href="/sdg-mapping"
-                className="px-4 py-2.5 rounded-xl bg-white text-blue-900 hover:bg-blue-50 font-bold text-xs shadow-lg shadow-black/10 flex items-center gap-2 transition"
+                className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
               >
-                <Sparkles className="w-4 h-4 text-amber-500" />
-                Mapping IA par Municipalité
+                <Sparkles className="w-4 h-4" />
+                Associer codes ODD
               </Link>
               <Link
                 href="/results"
-                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 backdrop-blur-md font-medium text-xs flex items-center gap-2 transition"
+                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
               >
-                <Calculator className="w-4 h-4 text-blue-300" />
-                Calculateur ODD
-              </Link>
-              <Link
-                href="/cartographie"
-                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 backdrop-blur-md font-medium text-xs flex items-center gap-2 transition"
-              >
-                <Compass className="w-4 h-4 text-indigo-300" />
-                Réseau 3D
+                <Calculator className="w-4 h-4 text-blue-600" />
+                Recalculer
               </Link>
             </div>
           </div>
@@ -243,18 +273,18 @@ export default function OverviewPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="bg-white border border-slate-200/80 dark:bg-slate-900/80 dark:border-slate-800/80 backdrop-blur-xl rounded-2xl p-4 shadow-md dark:shadow-xl flex flex-col md:flex-row items-center justify-between gap-4"
+          className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between"
         >
           <div className="flex items-center gap-3 w-full md:w-auto">
-            <div className="p-2.5 bg-blue-500/10 border border-blue-500/20 rounded-xl text-blue-600 dark:text-blue-400 shrink-0">
+            <div className="shrink-0 rounded-xl border border-blue-100 bg-blue-50 p-2.5 text-blue-600">
               <Layers className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                Filtres Généraux
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                Filtres
               </h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Restreindre l&apos;analyse par commune et par année
+              <p className="text-[11px] text-slate-500">
+                Commune et annee
               </p>
             </div>
           </div>
@@ -264,9 +294,9 @@ export default function OverviewPage() {
               <select
                 value={selectedMunicipality}
                 onChange={(e) => setSelectedMunicipality(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 text-slate-800 dark:bg-slate-800/90 dark:border-slate-700/80 dark:text-slate-100 text-xs rounded-xl p-2.5 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none font-medium"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-medium text-slate-800 outline-none focus:border-transparent focus:ring-2 focus:ring-blue-500"
               >
-                <option value="Toutes">Toutes les municipalités</option>
+                <option value="Toutes">Toutes les municipalites</option>
                 {municipalities.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name_fr} {m.governorates ? `(${m.governorates.name_fr})` : ""}
@@ -279,12 +309,12 @@ export default function OverviewPage() {
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 text-slate-800 dark:bg-slate-800/90 dark:border-slate-700/80 dark:text-slate-100 text-xs rounded-xl p-2.5 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none font-medium"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-medium text-slate-800 outline-none focus:border-transparent focus:ring-2 focus:ring-blue-500"
               >
-                <option value="Toutes">Toutes les années</option>
+                <option value="Toutes">Toutes les annees</option>
                 {years.map((y) => (
                   <option key={y} value={y}>
-                    Année {y}
+                    Annee {y}
                   </option>
                 ))}
               </select>
@@ -292,42 +322,41 @@ export default function OverviewPage() {
           </div>
         </motion.div>
 
-        {/* 4 Premium Stat KPI Cards - Crisp White Card in Light Mode, Dark Glass in Dark Mode */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
-            title="Budget Total Analysé"
+            title="Budget total analyse"
             value={`${formatter.format(summary.totalBudget)} TND`}
-            subtitle="Engagements budgétaires évalués"
-            badge="+100% calculé"
-            icon={<CircleDollarSign className="w-6 h-6 text-cyan-600 dark:text-cyan-400" />}
-            accentBg="bg-cyan-50 border-cyan-200 dark:bg-cyan-500/10 dark:border-cyan-500/20"
+            subtitle="Engagements budgetaires evalues"
+            badge="+100% calcule"
+            icon={<CircleDollarSign className="w-5 h-5 text-cyan-600" />}
+            accentBg="bg-cyan-50 border-cyan-200"
             delay={0.1}
           />
           <StatCard
-            title="Contribution Nette ODD"
-            value={`${formatter.format(summary.netAmount)} TND`}
-            subtitle="Montants alignés favorablement"
-            badge="Impact Positif"
-            icon={<TrendingUp className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />}
-            accentBg="bg-emerald-50 border-emerald-200 dark:bg-emerald-500/10 dark:border-emerald-500/20"
+            title="Budget lie aux ODD"
+            value={`${formatter.format(summary.linkedOddBudget)} TND`}
+            subtitle="Part du budget classee par ODD"
+            badge="Sans doublon"
+            icon={<TrendingUp className="w-5 h-5 text-emerald-600" />}
+            accentBg="bg-emerald-50 border-emerald-200"
             delay={0.2}
           />
           <StatCard
-            title="Score Moyen ODD"
-            value={`${summary.averageScore}%`}
-            subtitle="Moyenne d'alignement ODD"
+            title="Score global ODD"
+            value={`${summary.globalScore}%`}
+            subtitle="Budget ODD / budget total"
             badge="Conforme"
-            icon={<Target className="w-6 h-6 text-amber-600 dark:text-amber-400" />}
-            accentBg="bg-amber-50 border-amber-200 dark:bg-amber-500/10 dark:border-amber-500/20"
+            icon={<Target className="w-5 h-5 text-amber-600" />}
+            accentBg="bg-amber-50 border-amber-200"
             delay={0.3}
           />
           <StatCard
-            title="Communes Couvertes"
+            title="Communes couvertes"
             value={summary.municipalitiesCovered.toString()}
-            subtitle="Municipalités actives"
-            badge="Données Vérifiées"
-            icon={<Building2 className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />}
-            accentBg="bg-indigo-50 border-indigo-200 dark:bg-indigo-500/10 dark:border-indigo-500/20"
+            subtitle="Municipalites actives"
+            badge="Donnees verifiees"
+            icon={<Building2 className="w-5 h-5 text-indigo-600" />}
+            accentBg="bg-indigo-50 border-indigo-200"
             delay={0.4}
           />
         </div>
@@ -348,33 +377,33 @@ export default function OverviewPage() {
             initial={{ opacity: 0, x: -15 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.4 }}
-            className="lg:col-span-7 bg-white border border-slate-200/80 dark:bg-slate-900/80 dark:border-slate-800/80 backdrop-blur-xl rounded-2xl p-6 shadow-lg dark:shadow-2xl space-y-4 flex flex-col justify-between"
+            className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div className="flex items-center gap-2">
-                <PieChart className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                <PieChart className="w-5 h-5 text-indigo-600" />
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Top 6 ODD les plus Financés
+                  <h3 className="text-sm font-bold text-slate-900">
+                    ODD les plus finances
                   </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] text-slate-500">
                     Objectifs recevant la plus forte contribution
                   </p>
                 </div>
               </div>
-              <span className="text-xs text-indigo-600 dark:text-indigo-400 font-bold bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 px-2.5 py-1 rounded-full">
-                Classement Général
+              <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-600">
+                Classement general
               </span>
             </div>
 
             {isLoading ? (
-              <div className="py-12 text-center text-xs text-slate-400">Chargement des données ODD...</div>
+              <div className="py-12 text-center text-xs text-slate-400">Chargement des donnees ODD...</div>
             ) : topSdgs.length > 0 ? (
               <div className="space-y-3">
                 {topSdgs.map((item, idx) => (
                   <div
                     key={item.sdgNumber}
-                    className="p-3.5 bg-slate-50 border border-slate-200/80 dark:bg-slate-800/40 dark:border-slate-700/50 hover:border-slate-300 dark:hover:border-slate-600 rounded-xl transition flex items-center justify-between gap-4 group"
+                    className="group flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 p-3 transition hover:border-slate-300"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div
@@ -384,19 +413,19 @@ export default function OverviewPage() {
                         {item.sdgNumber}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">
+                        <p className="truncate text-xs font-bold text-slate-900 transition group-hover:text-blue-600">
                           {item.title}
                         </p>
-                        <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-500">
                           <span>
-                            Score moyen : <strong className="text-emerald-600 dark:text-emerald-400">{item.score.toFixed(1)}%</strong>
+                            Score moyen : <strong className="text-emerald-600">{item.score.toFixed(1)}%</strong>
                           </span>
                         </div>
                       </div>
                     </div>
 
                     <div className="text-right shrink-0">
-                      <div className="text-sm font-mono font-bold text-slate-900 dark:text-white">
+                      <div className="font-mono text-sm font-bold text-slate-900">
                         {formatter.format(item.amount)} TND
                       </div>
                       <div className="text-[10px] text-slate-400">Rang #{idx + 1}</div>
@@ -406,7 +435,7 @@ export default function OverviewPage() {
               </div>
             ) : (
               <div className="py-12 text-center text-xs text-slate-500">
-                Aucun résultat calculé. Lancez un calcul depuis le module Moteur ODD.
+                Aucun resultat calcule. Lancez un calcul depuis le module Moteur ODD.
               </div>
             )}
           </motion.div>
@@ -416,17 +445,17 @@ export default function OverviewPage() {
             initial={{ opacity: 0, x: 15 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.5 }}
-            className="lg:col-span-5 bg-white border border-slate-200/80 dark:bg-slate-900/80 dark:border-slate-800/80 backdrop-blur-xl rounded-2xl p-6 shadow-lg dark:shadow-2xl space-y-4"
+            className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-5"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div className="flex items-center gap-2">
-                <Award className="w-5 h-5 text-amber-500 dark:text-amber-400" />
+                <Award className="w-5 h-5 text-amber-500" />
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Performance par Commune
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Performance par commune
                   </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Classement d&apos;alignement budgétaire
+                  <p className="text-[11px] text-slate-500">
+                    Classement d&apos;alignement budgetaire
                   </p>
                 </div>
               </div>
@@ -437,26 +466,26 @@ export default function OverviewPage() {
             ) : municipalityScores.length > 0 ? (
               <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
                 {municipalityScores.map((muni, index) => {
-                  const medal = index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : `#${index + 1}`;
+                  const medal = `#${index + 1}`;
                   return (
                     <div
                       key={muni.id}
-                      className="p-3 bg-slate-50 border border-slate-200/80 dark:bg-slate-800/40 dark:border-slate-700/40 rounded-xl flex items-center justify-between gap-3 hover:border-slate-300 dark:hover:border-slate-600 transition"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 transition hover:border-slate-300"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span className="text-sm font-bold w-6 text-center shrink-0">{medal}</span>
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{muni.name}</p>
-                          <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{muni.gov}</p>
+                          <p className="truncate text-xs font-bold text-slate-900">{muni.name}</p>
+                          <p className="truncate text-[10px] text-slate-500">{muni.gov}</p>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-3 shrink-0">
                         <div className="text-right">
-                          <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                          <div className="text-xs font-bold text-emerald-600">
                             {muni.score}%
                           </div>
-                          <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                          <div className="text-[10px] text-slate-500">
                             {formatter.format(muni.budget)} TND
                           </div>
                         </div>
@@ -500,25 +529,25 @@ function StatCard({
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay }}
-      className="bg-white border border-slate-200/90 dark:bg-slate-900/80 dark:border-slate-800/80 backdrop-blur-xl rounded-2xl p-5 shadow-md hover:shadow-xl dark:shadow-xl space-y-3 transition-all duration-300 group hover:-translate-y-0.5"
+      className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
     >
       <div className="flex items-center justify-between">
-        <div className={`p-2.5 rounded-xl border ${accentBg} shadow-sm`}>
+        <div className={`rounded-xl border p-2.5 ${accentBg}`}>
           {icon}
         </div>
-        <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+        <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-700">
           {badge}
         </span>
       </div>
 
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
           {title}
         </p>
-        <h3 className="text-xl lg:text-2xl font-black text-slate-900 dark:text-white tracking-tight font-mono mt-0.5">
+        <h3 className="mt-0.5 font-mono text-xl font-bold tracking-tight text-slate-900 lg:text-2xl">
           {value}
         </h3>
-        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">{subtitle}</p>
+        <p className="mt-1 text-[10px] text-slate-500">{subtitle}</p>
       </div>
     </motion.div>
   );

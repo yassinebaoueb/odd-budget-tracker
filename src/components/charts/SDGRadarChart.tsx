@@ -106,28 +106,28 @@ function CustomTooltip({
   const color = data.color || "#3b82f6";
 
   return (
-    <div className="bg-slate-900/95 border border-slate-700/80 backdrop-blur-xl p-3.5 rounded-xl shadow-2xl space-y-2 min-w-[220px]">
-      <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
+    <div className="min-w-[220px] space-y-2 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
         <span
           className="w-3 h-3 rounded-full shrink-0 shadow-sm"
           style={{ backgroundColor: color }}
         />
-        <span className="text-xs font-bold text-white">
+        <span className="text-xs font-bold text-slate-900">
           ODD {data.sdgNumber} - {data.fullName}
         </span>
       </div>
       <div className="space-y-1 text-xs">
-        <div className="flex justify-between items-center text-slate-300">
+        <div className="flex items-center justify-between text-slate-600">
           <span>Score ODD :</span>
-          <strong className="text-emerald-400 font-bold">{data.score.toFixed(1)}%</strong>
+          <strong className="font-bold text-emerald-600">{data.score.toFixed(1)}%</strong>
         </div>
-        <div className="flex justify-between items-center text-slate-300">
+        <div className="flex items-center justify-between text-slate-600">
           <span>% du budget total :</span>
-          <strong className="text-blue-400 font-bold">{data.percentage.toFixed(2)}%</strong>
+          <strong className="font-bold text-blue-600">{data.percentage.toFixed(2)}%</strong>
         </div>
-        <div className="flex justify-between items-center text-slate-300">
+        <div className="flex items-center justify-between text-slate-600">
           <span>Montant alloué :</span>
-          <strong className="text-amber-300 font-mono font-bold">
+          <strong className="font-mono font-bold text-amber-600">
             {formatter.format(data.netAmount)} TND
           </strong>
         </div>
@@ -205,15 +205,15 @@ export default function SDGRadarChart({ results }: SDGRadarChartProps) {
 
   if (activeSdgs.length === 0) {
     return (
-      <div className="bg-white border border-slate-200 dark:bg-slate-900/60 dark:border-slate-800 rounded-2xl p-10 text-center space-y-4 shadow-xl">
-        <div className="w-16 h-16 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto">
+      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-blue-100 bg-blue-50 text-blue-600">
           <Activity className="w-8 h-8 animate-pulse" />
         </div>
         <div className="space-y-1">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+          <h3 className="text-base font-bold text-slate-900">
             Aucun résultat de calcul à afficher
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+          <p className="mx-auto max-w-md text-xs text-slate-500">
             Lancez un calcul en sélectionnant une municipalité et une année ci-dessus pour visualiser les graphiques interactifs des ODD.
           </p>
         </div>
@@ -222,7 +222,7 @@ export default function SDGRadarChart({ results }: SDGRadarChartProps) {
   }
 
   return (
-    <div className="bg-white border border-slate-200 shadow-xl dark:bg-slate-900/80 dark:border-slate-800/80 backdrop-blur-xl rounded-2xl p-6 space-y-6">
+    <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       {/* Top Highlights Banner */}
       {topSdgs.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -232,7 +232,7 @@ export default function SDGRadarChart({ results }: SDGRadarChartProps) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: idx * 0.1 }}
-              className="bg-slate-50 border border-slate-200/80 dark:bg-slate-800/40 dark:border-slate-700/50 rounded-xl p-3.5 flex items-center justify-between shadow-sm relative overflow-hidden group hover:border-slate-400 dark:hover:border-slate-600 transition"
+              className="group relative flex items-center justify-between overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3 shadow-sm transition hover:border-slate-300"
             >
               <div
                 className="absolute top-0 left-0 bottom-0 w-1 rounded-l-xl"
@@ -244,14 +244,14 @@ export default function SDGRadarChart({ results }: SDGRadarChartProps) {
                     className="w-2 h-2 rounded-full"
                     style={{ backgroundColor: item.color }}
                   />
-                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <span className="text-xs font-bold text-slate-700">
                     ODD {item.sdgNumber} - {item.label}
                   </span>
                 </div>
-                <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
+                <div className="font-mono text-lg font-bold text-slate-900">
                   {item.score.toFixed(1)}%
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="text-[11px] text-slate-500">
                   {formatter.format(item.netAmount)} TND
                 </div>
               </div>
@@ -272,21 +272,21 @@ export default function SDGRadarChart({ results }: SDGRadarChartProps) {
       )}
 
       {/* Chart View Switcher Header */}
-      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 pb-4 flex-wrap gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-amber-500 dark:text-amber-400" />
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+          <Sparkles className="w-5 h-5 text-amber-500" />
+          <h3 className="text-sm font-bold text-slate-900">
             Visualisation des Contributions ODD
           </h3>
         </div>
 
-        <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 gap-1 text-xs">
+        <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs">
           <button
             onClick={() => setChartMode("radar")}
             className={`px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1.5 ${
               chartMode === "radar"
                 ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -297,7 +297,7 @@ export default function SDGRadarChart({ results }: SDGRadarChartProps) {
             className={`px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1.5 ${
               chartMode === "bars"
                 ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             <BarChart3 className="w-3.5 h-3.5" />
@@ -308,7 +308,7 @@ export default function SDGRadarChart({ results }: SDGRadarChartProps) {
             className={`px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1.5 ${
               chartMode === "donut"
                 ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             <PieIcon className="w-3.5 h-3.5" />
@@ -427,9 +427,9 @@ export default function SDGRadarChart({ results }: SDGRadarChartProps) {
       </div>
 
       {/* UN SDG Official Palette Legend Bar */}
-      <div className="pt-4 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between flex-wrap gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 text-[11px] text-slate-500">
         <div className="flex items-center gap-1.5 font-medium">
-          <Trophy className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+          <Trophy className="w-3.5 h-3.5 text-amber-500" />
           <span>Calcul conforme aux coefficients ODD (signe × poids × montant)</span>
         </div>
         <div className="flex items-center gap-1">

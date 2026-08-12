@@ -126,7 +126,8 @@ export async function POST(request: NextRequest) {
           negative: 0,
           mappedLines: new Set<string>(),
         };
-        const weightedAmount = baseAmount * Number(mapping.weight || 1);
+        const coefficient = method === "simple" ? 1 : Number(mapping.weight || 1);
+        const weightedAmount = baseAmount * coefficient;
 
         if (mapping.sign === -1) {
           totals.negative += weightedAmount;

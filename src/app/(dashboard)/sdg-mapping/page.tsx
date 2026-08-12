@@ -23,7 +23,6 @@ import {
   Loader2,
   Network,
   Pencil,
-  Plus,
   Scale,
   Sprout,
   Sun,
@@ -146,6 +145,7 @@ export default function SdgMappingPage() {
   const [selectedBudgetCodeIds, setSelectedBudgetCodeIds] = useState<string[]>([]);
   const [codeSearch, setCodeSearch] = useState("");
   const [codeListMode, setCodeListMode] = useState<"available" | "selected" | "all">("available");
+  const [showAdvancedMappingOptions, setShowAdvancedMappingOptions] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
@@ -325,6 +325,55 @@ export default function SdgMappingPage() {
     setEditingId(null);
   };
 
+  const recalculateBudgetsForCodes = async (budgetCodeIds: string[]) => {
+    const uniqueCodeIds = Array.from(new Set(budgetCodeIds.filter(Boolean)));
+    if (!uniqueCodeIds.length) return;
+
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("budget_lines")
+      .select("municipality_id, year")
+      .in("budget_code_id", uniqueCodeIds);
+
+    if (error) {
+      toast.warning(`Mapping enregistré, mais recalcul automatique impossible : ${error.message}`);
+      return;
+    }
+
+    const targets = Array.from(
+      new Map(
+        ((data ?? []) as Array<{ municipality_id: string; year: number }>).map((line) => [
+          `${line.municipality_id}:${line.year}`,
+          line,
+        ])
+      ).values()
+    );
+
+    if (!targets.length) return;
+
+    const responses = await Promise.all(
+      targets.map((target) =>
+        fetch("/api/calculations/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            municipality_id: target.municipality_id,
+            year: target.year,
+            method: "weighted",
+          }),
+        })
+      )
+    );
+
+    const failedCount = responses.filter((response) => !response.ok).length;
+    if (failedCount) {
+      toast.warning(`${failedCount} recalcul(s) ODD n'ont pas pu etre termines.`);
+      return;
+    }
+
+    toast.success(`${targets.length} budget(s) recalcule(s) pour la vue citoyen.`);
+  };
+
   const toggleBudgetCode = (id: string) => {
     if (mappedCodeIdsForFormSdg.has(id) && !editingId) return;
     setSelectedBudgetCodeIds((current) =>
@@ -424,6 +473,10 @@ export default function SdgMappingPage() {
       }
     }
 
+    if (isAdmin) {
+      await recalculateBudgetsForCodes(selectedBudgetCodeIds);
+    }
+
     resetForm();
     loadData();
   };
@@ -508,6 +561,7 @@ export default function SdgMappingPage() {
     if (!canEdit) return;
     if (!window.confirm("Voulez-vous vraiment supprimer ce mapping ?")) return;
 
+    const mapping = mappings.find((item) => item.id === id);
     const supabase = createClient();
     const { error } = await supabase.from("budget_code_sdg_mapping").delete().eq("id", id);
     if (error) {
@@ -515,11 +569,15 @@ export default function SdgMappingPage() {
       return;
     }
     toast.success("Mapping supprime.");
+    if (mapping?.budget_code_id) {
+      await recalculateBudgetsForCodes([mapping.budget_code_id]);
+    }
     loadData();
   };
 
   const updateStatus = async (id: string, status: "validated" | "rejected") => {
     if (!isAdmin) return;
+    const mapping = mappings.find((item) => item.id === id);
     const supabase = createClient();
     const { error } = await (supabase.from("budget_code_sdg_mapping") as any).update({ status }).eq("id", id);
 
@@ -528,6 +586,9 @@ export default function SdgMappingPage() {
       return;
     }
     toast.success(`Mapping ${status === "validated" ? "validé" : "rejeté"}.`);
+    if (mapping?.budget_code_id) {
+      await recalculateBudgetsForCodes([mapping.budget_code_id]);
+    }
     loadData();
   };
 
@@ -580,6 +641,18 @@ export default function SdgMappingPage() {
           <StatCard label="Mappings" value={mappings.length.toString()} />
           <StatCard label="Mode" value={isAdmin ? "Edition" : "Lecture"} />
         </div>
+
+        <section className="simple-workflow-card">
+          <div>
+            <p className="module-stat-label">Parcours simple</p>
+            <h3>Pour chaque code budgetaire, choisis l'ODD correspondant puis publie.</h3>
+          </div>
+          <ol>
+            <li><strong>1</strong><span>Choisir un ODD</span></li>
+            <li><strong>2</strong><span>Cocher les codes</span></li>
+            <li><strong>3</strong><span>Enregistrer et recalculer</span></li>
+          </ol>
+        </section>
 
         {/* Mobile Tabs */}
         <div className="flex lg:hidden bg-slate-100 p-1 rounded-lg shrink-0">
@@ -635,30 +708,45 @@ export default function SdgMappingPage() {
                 ))}
               </select>
             </Field>
-            <Field label="Signe">
-              <select
-                value={formData.sign}
-                onChange={(event) => setFormData({ ...formData, sign: event.target.value })}
+            <div className="simple-defaults-box">
+              <span>Regle par defaut</span>
+              <strong>Contribution positive a 100%</strong>
+              <button
+                type="button"
+                onClick={() => setShowAdvancedMappingOptions((current) => !current)}
                 disabled={!canEdit}
-                className="module-input"
               >
-                <option value="1">Positif</option>
-                <option value="-1">Negatif</option>
-              </select>
-            </Field>
-            <Field label="Coefficient">
-              <input
-                type="number"
-                min="0.001"
-                max="1"
-                step="0.001"
-                value={formData.weight}
-                onChange={(event) => setFormData({ ...formData, weight: event.target.value })}
-                disabled={!canEdit}
-                className="module-input"
-              />
-            </Field>
+                {showAdvancedMappingOptions ? "Masquer les options" : "Modifier signe / coefficient"}
+              </button>
+            </div>
           </div>
+          {showAdvancedMappingOptions && (
+            <div className="module-form-grid">
+              <Field label="Signe">
+                <select
+                  value={formData.sign}
+                  onChange={(event) => setFormData({ ...formData, sign: event.target.value })}
+                  disabled={!canEdit}
+                  className="module-input"
+                >
+                  <option value="1">Positif</option>
+                  <option value="-1">Negatif</option>
+                </select>
+              </Field>
+              <Field label="Coefficient">
+                <input
+                  type="number"
+                  min="0.001"
+                  max="1"
+                  step="0.001"
+                  value={formData.weight}
+                  onChange={(event) => setFormData({ ...formData, weight: event.target.value })}
+                  disabled={!canEdit}
+                  className="module-input"
+                />
+              </Field>
+            </div>
+          )}
           {formSdg && (
             <div className="mapping-selected-sdg">
               <SdgVisual sdg={formSdg} size="large" />
@@ -789,15 +877,24 @@ export default function SdgMappingPage() {
             </p>
           </div>
           <div className="mapping-footer-grid">
-            <Field label="Justification">
-              <textarea
-                value={formData.justification}
-                onChange={(event) => setFormData({ ...formData, justification: event.target.value })}
-                disabled={!canEdit}
-                className="module-input mapping-justification-input"
-                placeholder="Pourquoi ce code est lie a cet ODD ?"
-              />
-            </Field>
+            {showAdvancedMappingOptions ? (
+              <Field label="Justification">
+                <textarea
+                  value={formData.justification}
+                  onChange={(event) => setFormData({ ...formData, justification: event.target.value })}
+                  disabled={!canEdit}
+                  className="module-input mapping-justification-input"
+                  placeholder="Pourquoi ce code est lie a cet ODD ?"
+                />
+              </Field>
+            ) : (
+              <div className="simple-publish-note">
+                <CheckCircle2 className="w-5 h-5" />
+                <span>
+                  Le recalcul se fait automatiquement apres l'enregistrement. Le citoyen verra les montants par ODD.
+                </span>
+              </div>
+            )}
             <div className="sticky bottom-0 left-0 right-0 p-4 bg-white/80 backdrop-blur-xl border-t border-slate-200 lg:static lg:p-0 lg:bg-transparent lg:border-t-0 flex flex-col gap-2 justify-end z-20 shadow-[0_-10px_40px_rgba(0,0,0,0.05)] lg:shadow-none -mx-4 lg:mx-0">
               {hasOverload && (
                 <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
@@ -830,8 +927,8 @@ export default function SdgMappingPage() {
                 onClick={submitMapping}
                 disabled={!canEdit || isSaving || hasOverload}
               >
-                {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                {editingId ? "Mettre a jour" : (isAdmin ? "Ajouter le mapping" : "Proposer le mapping")}
+                {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                {editingId ? "Enregistrer et recalculer" : (isAdmin ? "Publier pour le citoyen" : "Proposer a l'admin")}
               </button>
             </div>
           </div>

@@ -4257,6 +4257,108 @@ textarea.module-control {
   font-size: 12px;
 }
 
+.simple-workflow-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  border: 1px solid #dbe3ef;
+  border-radius: 16px;
+  background: #ffffff;
+  padding: 16px;
+}
+
+.simple-workflow-card h3 {
+  margin-top: 3px;
+  color: #0f172a;
+  font-size: 18px;
+  font-weight: 950;
+}
+
+.simple-workflow-card ol {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.simple-workflow-card li {
+  min-width: 142px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #dbeafe;
+  border-radius: 12px;
+  background: #f8fbff;
+  color: #0f3558;
+  padding: 9px 10px;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.simple-workflow-card li strong {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #005596;
+  color: #ffffff;
+  font-size: 12px;
+}
+
+.simple-defaults-box,
+.simple-publish-note {
+  border: 1px solid #dbeafe;
+  border-radius: 12px;
+  background: #f8fbff;
+  padding: 12px;
+}
+
+.simple-defaults-box span {
+  display: block;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.simple-defaults-box strong {
+  display: block;
+  margin-top: 3px;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 950;
+}
+
+.simple-defaults-box button {
+  margin-top: 9px;
+  border: 0;
+  background: transparent;
+  color: #005596;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.simple-defaults-box button:disabled {
+  opacity: 0.45;
+}
+
+.simple-publish-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #0f3558;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.45;
+}
+
+.simple-publish-note svg {
+  flex: 0 0 auto;
+  color: #15803d;
+}
+
 .sdg-visual {
   flex-shrink: 0;
   display: block;
@@ -5112,6 +5214,14 @@ textarea.module-control {
 }
 
 @media (max-width: 1180px) {
+  .simple-workflow-card {
+    grid-template-columns: 1fr;
+  }
+
+  .simple-workflow-card ol {
+    flex-wrap: wrap;
+  }
+
   .module-grid {
     grid-template-columns: 1fr;
   }
@@ -5147,6 +5257,14 @@ textarea.module-control {
 
   .module-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .simple-workflow-card ol {
+    flex-direction: column;
+  }
+
+  .simple-workflow-card li {
+    min-width: 0;
   }
 
   .municipality-profile-main {

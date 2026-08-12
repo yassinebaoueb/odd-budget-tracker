@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { exec } from "child_process";
+import { execFile } from "child_process";
 import { writeFile, mkdir, unlink } from "fs/promises";
 import path from "path";
 import { promisify } from "util";
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
 /**
  * POST /api/import/clean
@@ -85,14 +85,16 @@ export async function POST(request: NextRequest) {
     try {
       // 4. Run the Python cleaning pipeline
       const scriptPath = path.join(process.cwd(), "scripts", "clean_budget.py");
-      const typeFlag = budgetType ? `--type ${budgetType}` : "";
-      const cmd = `python "${scriptPath}" "${tmpPath}" ${typeFlag}`;
+      const args = [scriptPath, tmpPath];
+      if (budgetType) {
+        args.push("--type", budgetType);
+      }
 
       let stdout = "";
       let stderr = "";
 
       try {
-        const result = await execAsync(cmd, {
+        const result = await execFileAsync("python", args, {
           encoding: "utf-8",
           maxBuffer: 50 * 1024 * 1024, // 50 MB buffer for large files
           env: { ...process.env, PYTHONIOENCODING: "utf-8" },

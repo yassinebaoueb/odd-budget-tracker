@@ -46,18 +46,44 @@ export async function POST(request: NextRequest) {
       created_by: string;
     }> = [];
     const budgetCodeIdsToClean = new Set<string>();
+    const totalWeightByCode = new Map<string, number>();
+    const seenCodeSdgPairs = new Set<string>();
 
     for (const m of mappings) {
       const sdg_id = sdgMap.get(m.sdg_number);
       if (!sdg_id) continue;
 
-      budgetCodeIdsToClean.add(m.budget_code_id);
+      const budgetCodeId = String(m.budget_code_id || "");
+      const weight = Number(m.weight);
+      const pairKey = `${budgetCodeId}:${sdg_id}`;
+
+      if (
+        !budgetCodeId ||
+        !Number.isFinite(weight) ||
+        weight <= 0 ||
+        weight > 1 ||
+        seenCodeSdgPairs.has(pairKey)
+      ) {
+        continue;
+      }
+
+      const projectedWeight = (totalWeightByCode.get(budgetCodeId) ?? 0) + weight;
+      if (projectedWeight > 1.0001) {
+        return NextResponse.json(
+          { error: `Total coefficient exceeds 1 for budget code ${budgetCodeId}` },
+          { status: 400 }
+        );
+      }
+
+      seenCodeSdgPairs.add(pairKey);
+      totalWeightByCode.set(budgetCodeId, projectedWeight);
+      budgetCodeIdsToClean.add(budgetCodeId);
       
       const parsedSign: 1 | -1 = Number(m.sign) === -1 ? -1 : 1;
       rowsToInsert.push({
-        budget_code_id: m.budget_code_id,
+        budget_code_id: budgetCodeId,
         sdg_id: sdg_id,
-        weight: typeof m.weight === "number" ? m.weight : 1.0,
+        weight,
         sign: parsedSign,
         justification: m.justification || "Importé via Excel",
         status: (profile as any).role === "admin" ? "validated" : "draft",

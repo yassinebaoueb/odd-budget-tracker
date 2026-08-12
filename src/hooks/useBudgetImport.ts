@@ -125,6 +125,8 @@ export function useBudgetImport() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           rows: result.rows,
+          municipality_id: municipalityId,
+          year,
           file_name: file?.name || "import.xlsx",
           file_url: fileUrl,
           file_size_bytes: file?.size || 0,

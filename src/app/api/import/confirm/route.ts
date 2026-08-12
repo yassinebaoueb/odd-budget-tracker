@@ -64,11 +64,15 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const {
       rows,
+      municipality_id,
+      year: selected_year,
       file_name,
       file_url,
       file_size_bytes,
     } = body as {
       rows: CleanedRow[];
+      municipality_id?: string;
+      year?: number;
       file_name: string;
       file_url: string;
       file_size_bytes: number;
@@ -87,19 +91,24 @@ export async function POST(request: NextRequest) {
     // 4. Group rows by municipality
     const rowsByMunicipality = new Map<string, CleanedRow[]>();
     for (const row of rows) {
-      const key = row.municipality_code;
+      const key = municipality_id || row.municipality_code;
       if (!rowsByMunicipality.has(key)) {
         rowsByMunicipality.set(key, []);
       }
-      rowsByMunicipality.get(key)!.push(row);
+      rowsByMunicipality.get(key)!.push({
+        ...row,
+        year: selected_year || row.year,
+      });
     }
 
     // 5. Resolve municipality UUIDs from codes (auto-create missing ones)
-    const municipalityCodes = [...rowsByMunicipality.keys()];
-    const { data: rawMunicipalities, error: muniError } = await adminClient
-      .from("municipalities")
-      .select("id, municipality_code")
-      .in("municipality_code", municipalityCodes);
+    const municipalityCodes = municipality_id ? [] : [...rowsByMunicipality.keys()];
+    const { data: rawMunicipalities, error: muniError } = municipality_id
+      ? { data: [], error: null }
+      : await adminClient
+          .from("municipalities")
+          .select("id, municipality_code")
+          .in("municipality_code", municipalityCodes);
       
     const municipalities = rawMunicipalities as unknown as { id: string; municipality_code: string }[] | null;
 
@@ -111,6 +120,9 @@ export async function POST(request: NextRequest) {
     }
 
     const muniCodeToId = new Map<string, string>();
+    if (municipality_id) {
+      muniCodeToId.set(municipality_id, municipality_id);
+    }
     for (const m of municipalities || []) {
       if (m.municipality_code) {
         muniCodeToId.set(m.municipality_code, m.id);
@@ -294,7 +306,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 7. Create budget_imports + budget_lines for each municipality
-    const year = rows[0].year;
+    const year = selected_year || rows[0].year;
     const results = {
       imports_created: 0,
       lines_inserted: 0,

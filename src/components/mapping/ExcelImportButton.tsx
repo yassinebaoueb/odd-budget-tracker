@@ -26,29 +26,48 @@ export function ExcelImportButton({ onImportComplete, disabled }: ExcelImportBut
       const worksheet = workbook.Sheets[workbook.SheetNames[0]];
       const jsonData = XLSX.utils.sheet_to_json(worksheet) as any[];
 
-      // Parse one mapping per budget code. The coefficient belongs to the code.
+      // Parse one or many ODD mappings per budget code.
       const mappingsToInsert: any[] = [];
       let errors = 0;
 
       for (const row of jsonData) {
         if (!row.CODE_ID) continue; // Skip if missing vital info
 
-        const oddStr = row.ODD ?? row.ODD_1;
-        const coeffStr = row.COEFF ?? row.COEFF_1;
-        const signStr = row.SIGNE ?? "1";
         const justif = row.JUSTIFICATION || "";
+        const mappingSlots = [
+          { odd: row.ODD ?? row.ODD_1, coeff: row.COEFF ?? row.COEFF_1, sign: row.SIGNE ?? row.SIGNE_1 },
+          { odd: row.ODD_2, coeff: row.COEFF_2, sign: row.SIGNE_2 },
+          { odd: row.ODD_3, coeff: row.COEFF_3, sign: row.SIGNE_3 },
+          { odd: row.ODD_4, coeff: row.COEFF_4, sign: row.SIGNE_4 },
+          { odd: row.ODD_5, coeff: row.COEFF_5, sign: row.SIGNE_5 },
+        ];
+        const seenSdgs = new Set<number>();
+        let totalWeight = 0;
+        const rowMappings: any[] = [];
 
-        if (oddStr) {
+        for (const slot of mappingSlots) {
+          const oddStr = slot.odd;
+          if (!oddStr) continue;
+
           const sdg_number = Number(oddStr);
-          const weight = Number(coeffStr) || 1.0;
-          const sign = String(signStr) === "-1" ? "-1" : "1";
+          const weight = Number(slot.coeff) || 1.0;
+          const sign = String(slot.sign ?? "1") === "-1" ? "-1" : "1";
 
-          if (isNaN(sdg_number) || sdg_number < 1 || sdg_number > 17 || weight <= 0 || weight > 1) {
+          if (
+            isNaN(sdg_number) ||
+            sdg_number < 1 ||
+            sdg_number > 17 ||
+            seenSdgs.has(sdg_number) ||
+            weight <= 0 ||
+            weight > 1
+          ) {
             errors++;
             continue;
           }
 
-          mappingsToInsert.push({
+          seenSdgs.add(sdg_number);
+          totalWeight += weight;
+          rowMappings.push({
             budget_code_id: row.CODE_ID,
             sdg_number,
             weight,
@@ -56,6 +75,13 @@ export function ExcelImportButton({ onImportComplete, disabled }: ExcelImportBut
             sign,
           });
         }
+
+        if (totalWeight > 1.0001) {
+          errors += rowMappings.length || 1;
+          continue;
+        }
+
+        mappingsToInsert.push(...rowMappings);
       }
 
       if (mappingsToInsert.length === 0) {
@@ -85,7 +111,7 @@ export function ExcelImportButton({ onImportComplete, disabled }: ExcelImportBut
       }
 
       toast.success(`${result.inserted} mapping(s) importe(s) avec succes !`, {
-        description: "Un seul ODD est conserve par code budgetaire.",
+        description: "Plusieurs ODD peuvent etre conserves par code budgetaire.",
       });
 
       onImportComplete(); // Refresh the parent page
